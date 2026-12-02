@@ -51,3 +51,7 @@ notebooks/history_data/eda
 
 
 /output/
+
+# Local fitted experiments, predictions and preserved notebook snapshots
+/artifacts/experiments/*
+!/artifacts/experiments/README.md

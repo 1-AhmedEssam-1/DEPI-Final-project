@@ -1,5 +1,13 @@
 # Credit Default Prediction: Logistic Regression vs LightGBM
 
+## Saving new experiments
+
+The three model notebooks now call the shared `experiment_tracking.py` helper after each evaluation. Random Forest is in `random_forest.ipynb` and includes the recorded class-weight comparisons. Run model definition, fitting, predictions, evaluation and saving cells after changing a setting.
+
+New runs are saved to unique folders in `artifacts/experiments/`; old runs are preserved. Each notebook ends with a cross-model comparison of saved fitted runs. See [the experiment guide](../artifacts/experiments/README.md) for file meanings and loading a saved model with its selected threshold.
+
+Previously printed scores are stored separately as historical metrics, with notebook snapshots. Freshly fitted results are not silently substituted for old scores. The written comparisons below describe earlier saved outputs; use the new run log for current comparisons.
+
 Two models predict whether a loan applicant defaults (`TARGET = 1`). Both are trained and evaluated on the same data and compared at the end.
 
 ## The data

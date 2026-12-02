@@ -7,3 +7,4 @@ joblib==1.6.0
 ipykernel==7.3.0
 ipython==9.15.0
 pyarrow==26.0.1
+lightgbm==4.7.0
