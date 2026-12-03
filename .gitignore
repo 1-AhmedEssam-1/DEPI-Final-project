@@ -55,3 +55,7 @@ notebooks/history_data/eda
 # Local fitted experiments, predictions and preserved notebook snapshots
 /artifacts/experiments/*
 !/artifacts/experiments/README.md
+
+# Generated applicant-level diagnostics and controlled model trials
+/artifacts/error_analysis/
+/artifacts/controlled_trials/
