@@ -1,0 +1,31 @@
+{
+  "customer_type": "new",
+  "customer_profile": {
+    "personal_information": {
+      "date_of_birth": "1995-06-15",
+      "family_status": "Married",
+      "number_of_children": 1,
+      "household_size": 3
+    },
+    "education_and_employment": {
+      "education_level": "Higher education",
+      "income_type": "Working",
+      "occupation": "Accountants",
+      "employment_start_date": "2020-03-01"
+    },
+    "financial_profile": {
+      "total_income": 180000,
+      "housing_situation": "House / apartment",
+      "owns_property": true,
+      "owns_car": false,
+      "car_age_years": null
+    }
+  },
+  "loan_request": {
+    "requested_credit_amount": 100000,
+    "contract_type": "Cash loans",
+    "goods_price": null,
+    "quoted_annuity": null,
+    "currency": "DATASET_UNITS"
+  }
+}

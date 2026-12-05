@@ -1,0 +1,11 @@
+{
+  "customer_type": "existing",
+  "customer_id": 123,
+  "loan_request": {
+    "requested_credit_amount": 100000,
+    "contract_type": "Cash loans",
+    "goods_price": null,
+    "quoted_annuity": null,
+    "currency": "DATASET_UNITS"
+  }
+}

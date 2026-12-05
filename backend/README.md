@@ -1,0 +1,37 @@
+# FastAPI + PostgreSQL backend
+
+The three pages remain Overview, Assessment (new/existing), and Model performance. React talks to FastAPI, never directly to PostgreSQL.
+
+## Local database
+
+PostgreSQL is configured using ignored `backend/.env` (`DATABASE_URL`); copy `.env.example` for a different server. No credentials are committed. The local project cluster lives in ignored `backend/storage/postgres-data`, listens on 127.0.0.1 port 5433, and uses database/user `creditlens`. pgAdmin is optional; register that host/port/database/user and use the password from the local environment file.
+
+`schema.sql` creates customers, verified customer feature snapshots, loan applications and assessment results. Business customer IDs are distinct from dataset application IDs. JSONB stores the profile/loan/feature objects. Parameterized SQL binds values; a transaction saves customer (if new), loan and result together.
+
+The scripts do not import the full Kaggle population. The integration demonstration explicitly imports one prepared fixture as an existing customer and submits another as a newly registered customer. Both are demo records, not real new-customer evidence.
+
+## Run
+
+Install `backend/requirements.txt` into your Python environment, then run from the project root:
+
+```powershell
+python -m uvicorn backend.app.main:app --reload
+```
+
+If using the isolated dependencies prepared for this session, set `PYTHONPATH` to the absolute `tmp/backend_dependencies` folder first. Start the local PostgreSQL cluster with `backend/scripts/start_postgres.ps1` if it is stopped. Startup of FastAPI does not create or import database tables automatically. For an externally configured database, run `storage.initialize()` explicitly after connection setup.
+
+`setup_local_postgres.py` initializes the downloaded runtime once, writes local credentials and creates tables. It refuses to overwrite an existing setup. The portable runtime is from EDB's official binary distribution (PostgreSQL 17.12); its SHA256 is checked before extraction. No Windows service is installed.
+
+## Assessment behavior
+
+- New: profile + loan + complete verified `prepared_features` -> prediction, new customer/application/assessment IDs, saved result.
+- Existing: lookup customer ID -> confirm profile -> submit ID and loan. A verified saved feature snapshot is usable only for its exact profile, loan and date. Changed terms need refreshed complete prepared inputs. We do not silently reuse stale loan-dependent features.
+- Short form without the remaining features -> 422 `feature_data_incomplete`, no customer or application saved.
+- Full new-customer cold-start preparation is still a separate requirement. The successful demo uses a complete dataset fixture; it does not establish performance from 20 fields.
+- The selected v2 blend and model KPIs remain unchanged. Risk scores are uncalibrated; `review_required` uses the saved threshold, not an automatic approval or guarantee.
+
+See `docs/frontend_api_contract.md` for endpoints. `/ready` checks configured storage connectivity. Missing configuration and unreachable PostgreSQL return explicit 503 responses.
+
+## Checks
+
+`backend/scripts/test_postgres_predictions.py` runs real-model inference and creates two clearly labeled demo business records. It checks saved lookup, results, overview increments, chart/list responses, rejected stale features and rejected incomplete short forms. Local JSON results and a complete new-assessment request are saved under ignored `tmp/`. Repeating this script adds another pair of demo assessments. No model training is performed.

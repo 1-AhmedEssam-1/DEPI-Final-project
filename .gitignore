@@ -59,3 +59,12 @@ notebooks/history_data/eda
 # Generated applicant-level diagnostics and controlled model trials
 /artifacts/error_analysis/
 /artifacts/controlled_trials/
+
+# Local application database
+/backend/storage/
+
+# Keep backend setup and verification code; global script/test exclusions are for generated work.
+!/backend/scripts/
+!/backend/scripts/**
+!/backend/tests/
+!/backend/tests/**

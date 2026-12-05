@@ -1,0 +1,21 @@
+# Model-library versions match the saved v2 experiments.
+numpy==2.5.2
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+pyarrow==26.0.1
+lightgbm==4.7.0
+xgboost==3.4.1
+catboost==1.2.10
+
+# API and local testing dependencies.
+fastapi==0.165.2
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn==0.55.0
+httpx==0.28.1
+
+# PostgreSQL connection and local secrets.
+psycopg[binary]==3.3.9
+python-dotenv==1.2.4
