@@ -4,10 +4,11 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from backend.app.schemas import AssessmentCreate, CustomerProfile
+from backend.app.schemas import AssessmentCreate
 from backend.app.services import storage
 from backend.app.services.feature_builder import build_features, MissingFeatureData
 from backend.app.services.predictor import predict
+from backend.app.services.training_customers import load_training_customer, loan_features
 
 router = APIRouter(prefix="/api/v1/assessments", tags=["Assessments"])
 
@@ -15,13 +16,26 @@ router = APIRouter(prefix="/api/v1/assessments", tags=["Assessments"])
 @router.post("")
 def create_assessment(body: AssessmentCreate, request: Request):
     if body.customer_type == "existing":
-        customer = storage.load_customer(body.customer_id)
-        if customer is None:
-            raise HTTPException(404, "Customer not found.")
         try:
-            profile = CustomerProfile.model_validate(customer["profile"]).model_dump(mode="json")
+            customer=load_training_customer(body.customer_id,request.app.state.models)
+        except LookupError as error:
+            raise HTTPException(404,str(error)) from error
+        if body.prepared_features is not None:
+            raise HTTPException(422,"Existing dataset applicants use their verified training row; omit prepared_features.")
+        try:
+            features, loan=loan_features(customer,body.loan_request.model_dump(mode="json"),request.app.state.models)
         except ValueError as error:
-            raise HTTPException(422, "The stored customer profile is invalid: " + str(error)) from error
+            raise HTTPException(422,str(error)) from error
+        result=predict(features,request.app.state.models,body.customer_id)
+        if storage.is_configured():
+            result=storage.save_assessment(None,customer["profile"],loan,body.assessment_date.isoformat(),result,
+                                           source_applicant_id=body.customer_id)
+        else:
+            result={**result,"customer_type":"existing","customer_id":body.customer_id,
+                    "dataset_applicant_id":body.customer_id,"application_id":None,"assessment_id":None,
+                    "saved":False,"storage_configured":False,"assessment_status":"scored_not_saved"}
+        return {**result,"data_source":"prepared_training_dataset",
+                "note":result["note"]+" Historical training-row demonstration, not independent evaluation or refreshed credit history."}
     else:
         profile = body.customer_profile.model_dump(mode="json")
 
@@ -39,12 +53,6 @@ def create_assessment(body: AssessmentCreate, request: Request):
         "application_date": assessment_date,
     }
     prepared = body.prepared_features
-    if prepared is None and body.customer_type == "existing":
-        snapshot = storage.load_customer_features(body.customer_id)
-        # A saved application row is reusable only for its exact profile/loan/date.
-        # New terms or a new date require refreshed features, never silent reuse.
-        if snapshot and snapshot["context"] == feature_context:
-            prepared = snapshot["features"]
     try:
         features = build_features(feature_context, prepared, request.app.state.models)
     except MissingFeatureData as error:

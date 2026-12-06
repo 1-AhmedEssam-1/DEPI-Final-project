@@ -59,13 +59,17 @@ Do not supply customer_id for a new customer. Numbers are JSON numbers, ownershi
 
 The short form does not contain the full 537-feature model record. Additional verified inputs are required; without them the API returns 422 `feature_data_incomplete` and saves nothing. An integration may supply `prepared_features` containing all required feature names. Null represents a genuinely unavailable measurement, not a shortcut to validated short-form predictions.
 
-### Existing customer
+### Existing customer ? prepared training dataset lookup
 
-1. `GET /api/v1/customers/{customer_id}` returns customer_id, profile and source from PostgreSQL (404 if unknown).
-2. Confirm their profile and enter new loan terms.
-3. Submit customer_type=existing, customer_id and loan_request to the same assessment endpoint; omit customer_profile.
+1. Enter the original dataset **SK_ID_CURR** (example: 100002), not a generated PostgreSQL ID.
+2. `GET /api/v1/customers/100002` searches the entire prepared training table (307,511 applications) using `backend/configs/model_config.json` -> training_feature_table_path. This is the cleaned/featured Parquet equivalent of application_train.csv, with history joined. It is not a small demo sample, not limited to the model-training split, and not the Kaggle test file.
+3. Response: customer_id and dataset_applicant_id (both SK_ID_CURR), source=prepared_training_dataset, profile, loan_request, note. TARGET and the feature dictionary are not returned.
+4. Show the profile and original loan details, then allow loan changes. The data provides age_years and employment_years, not exact birth/employment dates. Those date fields are null: display the known age/duration, and do not invent dates. Other unknown fields remain null.
+5. Submit customer_type=existing, customer_id=SK_ID_CURR, loan_request to POST /api/v1/assessments. Omit customer_profile and prepared_features. The backend loads the verified row, adjusts loan amounts/type and recalculates CREDIT_INCOME_RATIO, CREDIT_GOODS_RATIO and ANNUITY_INCOME_RATIO.
+6. For unchanged credit/type, omitted optional amounts reuse the original available quote. When credit/type changes, omitted new annuity and goods price become unknown (null) rather than reusing the old loan's quote. A changed goods price without a new annuity also clears the old annuity. Preserved ages/history are historical snapshot values, not refreshed production records.
+7. Lookup works without PostgreSQL. With PostgreSQL connected, submission saves a new business loan and assessment and maps SK_ID_CURR to a separate generated registered_customer_id. The immediate response customer_id echoes the dataset ID, dataset_applicant_id identifies the source row, and registered_customer_id is the database foreign-key ID. Recent rows include customer_id (registered database ID) and dataset_applicant_id; use the latter for dataset lookup. Never interchange them. New-form registrations are not added to the training file.
 
-A saved verified feature snapshot is reused only for its exact profile, loan and date. Changed loan terms/date need refreshed prepared features. Business customer IDs differ from dataset application IDs SK_ID_CURR. Screenshot names/IDs are not automatically seeded customers.
+Unknown dataset IDs return 404, even if that number exists as a business-only database customer. GET lookup does not import all source rows or change Overview counts. A submitted loan is counted; explicit demos remain excluded. Training-row predictions demonstrate functionality and cannot establish independent model accuracy. The raw/prepared source files and all models remain read-only.
 
 ### Prediction result
 

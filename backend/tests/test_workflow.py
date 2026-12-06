@@ -77,22 +77,24 @@ class WorkflowTests(unittest.TestCase):
 
     def test_storage_endpoints_explicitly_unavailable(self):
         for url in ["/api/v1/overview", "/api/v1/overview/activity?days=7",
-                    "/api/v1/overview/activity?days=30", "/api/v1/customers/123",
+                    "/api/v1/overview/activity?days=30",
                     "/api/v1/assessments?status=awaiting", "/api/v1/assessments/123"]:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 503, response.text)
             self.assertEqual(response.json()["detail"]["code"], "storage_not_configured")
 
-    def test_existing_customer_needs_storage(self):
+    def test_unknown_training_id_is_not_registered_customer_lookup(self):
         response = self.client.post("/api/v1/assessments", json={
             "customer_type": "existing", "customer_id": 123, "loan_request": LOAN})
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 404)
 
     def test_existing_customer_profile_is_loaded_before_scoring(self):
-        with patch("backend.app.services.storage.load_customer", return_value={"profile": PROFILE}):
+        customer={"profile":PROFILE,"features":FEATURES,
+                  "loan_request":{**LOAN,"goods_price":None,"quoted_annuity":None}}
+        with patch("backend.app.routes.assessments.load_training_customer", return_value=customer):
             response = self.client.post("/api/v1/assessments", json={
                 "customer_type": "existing", "customer_id": 123,
-                "loan_request": LOAN, "prepared_features": FEATURES})
+                "loan_request": LOAN})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["customer_id"], 123)
         self.assertFalse(response.json()["saved"])

@@ -25,7 +25,7 @@ If using the isolated dependencies prepared for this session, set `PYTHONPATH` t
 ## Assessment behavior
 
 - New: profile + loan + complete verified `prepared_features` -> prediction, new customer/application/assessment IDs, saved result.
-- Existing: lookup customer ID -> confirm profile -> submit ID and loan. A verified saved feature snapshot is usable only for its exact profile, loan and date. Changed terms need refreshed complete prepared inputs. We do not silently reuse stale loan-dependent features.
+- Existing: enter dataset SK_ID_CURR -> full prepared training-table lookup -> submit loan terms. The backend reads the verified 537-feature row and recomputes loan-dependent features. New missing annuity/goods quotes are not silently carried over when terms change.
 - Short form without the remaining features -> 422 `feature_data_incomplete`, no customer or application saved.
 - Full new-customer cold-start preparation is still a separate requirement. The successful demo uses a complete dataset fixture; it does not establish performance from 20 fields.
 - The selected v2 blend and model KPIs remain unchanged. Risk scores are uncalibrated; `review_required` uses the saved threshold, not an automatic approval or guarantee.
@@ -47,3 +47,7 @@ Risk >= 0.2743840341477459; attention >= 0.12431740950127176 and below risk; low
 ## Green approval amount
 
 The fifth Overview card uses approved_loan_amount: sum of requested amounts for non-demo applications whose latest assessment is green (lower_risk). The user's demo rule treats green as approved. This is not money paid out. PostgreSQL sums numeric values, once per application; no green requests means 0. Currency remains DATASET_UNITS.
+
+## Dataset customer search
+
+`services/training_customers.py` searches all 307,511 prepared training applications by SK_ID_CURR. Config: training_feature_table_path. It reads only SK_ID_CURR and model input columns, never TARGET. The profile exposes known ages/durations, not fabricated dates. GET needs no database and never increases Overview counts. POST existing mode uses the source row and loan adjustments, then saves a new app assessment in PostgreSQL. `dataset_customer_links` separates source IDs from generated business IDs. Training-row demonstration is not an independent accuracy evaluation, nor a refreshed credit bureau lookup. Newly registered app customers are not automatically added to the immutable training data.

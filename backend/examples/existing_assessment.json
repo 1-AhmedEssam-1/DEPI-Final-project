@@ -1,6 +1,6 @@
 {
   "customer_type": "existing",
-  "customer_id": 123,
+  "customer_id": 100002,
   "loan_request": {
     "requested_credit_amount": 100000,
     "contract_type": "Cash loans",

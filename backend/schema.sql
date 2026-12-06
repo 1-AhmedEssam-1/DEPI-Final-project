@@ -29,3 +29,10 @@ CREATE INDEX IF NOT EXISTS applications_submitted_idx ON loan_applications(submi
 
 -- Exclude explicitly identified integration demos from business Overview counts.
 ALTER TABLE loan_applications ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
+
+-- Keep dataset application IDs separate from generated business customer IDs.
+CREATE TABLE IF NOT EXISTS dataset_customer_links (
+ source_applicant_id integer PRIMARY KEY,
+ customer_id integer NOT NULL UNIQUE REFERENCES customers(id)
+);
+ALTER TABLE loan_applications ADD COLUMN IF NOT EXISTS source_applicant_id integer;
