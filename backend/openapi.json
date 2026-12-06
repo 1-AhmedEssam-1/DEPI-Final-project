@@ -305,7 +305,10 @@
               "enum": [
                 "all",
                 "awaiting",
-                "assessed"
+                "assessed",
+                "risk",
+                "needs_attention",
+                "lower_risk"
               ],
               "type": "string",
               "default": "all",
@@ -872,6 +875,32 @@
       },
       "PredictionResponse": {
         "properties": {
+          "risk_status": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "needs_attention",
+              "lower_risk"
+            ],
+            "title": "Risk Status"
+          },
+          "risk_color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "yellow",
+              "green"
+            ],
+            "title": "Risk Color"
+          },
+          "attention_threshold": {
+            "type": "number",
+            "title": "Attention Threshold"
+          },
+          "risk_policy_version": {
+            "type": "string",
+            "title": "Risk Policy Version"
+          },
           "applicant_id": {
             "anyOf": [
               {
@@ -915,6 +944,10 @@
         },
         "type": "object",
         "required": [
+          "risk_status",
+          "risk_color",
+          "attention_threshold",
+          "risk_policy_version",
           "applicant_id",
           "risk_score",
           "review_required",

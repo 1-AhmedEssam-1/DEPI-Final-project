@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 from catboost import Pool
+from backend.app.services.risk_bands import risk_details
 
 
 def predict(features, bundle, applicant_id=None):
@@ -41,6 +42,7 @@ def predict(features, bundle, applicant_id=None):
     return {
         "applicant_id": applicant_id,
         "risk_score": risk_score,
+        **risk_details(risk_score, bundle["threshold"]),
         "review_required": risk_score >= bundle["threshold"],
         "threshold": bundle["threshold"],
         "model_version": bundle["model_version"],

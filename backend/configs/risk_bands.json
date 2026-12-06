@@ -1,0 +1,10 @@
+{
+  "version": "attention_oof_recall80_v1",
+  "model_version": "20261203T213403_810318Z_9a1907",
+  "attention_threshold": 0.12431740950127176,
+  "risk_threshold": 0.2743840341477459,
+  "provisional": true,
+  "method": "20th percentile of positive training OOF scores; approximately 80% OOF recall for yellow + red",
+  "note": "Uncalibrated model score bands. Not safe/approved/refused; validation is reused development data.",
+  "source_sha256": "87de890479b5539197cd460410064022cd165032967746669ecbb986c6b1bc4b"
+}

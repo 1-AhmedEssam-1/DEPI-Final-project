@@ -35,3 +35,11 @@ See `docs/frontend_api_contract.md` for endpoints. `/ready` checks configured st
 ## Checks
 
 `backend/scripts/test_postgres_predictions.py` runs real-model inference and creates two clearly labeled demo business records. It checks saved lookup, results, overview increments, chart/list responses, rejected stale features and rejected incomplete short forms. Local JSON results and a complete new-assessment request are saved under ignored `tmp/`. Repeating this script adds another pair of demo assessments. No model training is performed.
+
+## Overview colors and demo exclusion
+
+Four cards: total_applications, risk_applications (red), needs_attention_applications (yellow), lower_risk_applications (green). Only saved non-demo business applications contribute; not training/test populations. Bands use each application's latest assessment. No assessment is never classified green.
+
+Risk >= 0.2743840341477459; attention >= 0.12431740950127176 and below risk; lower risk below attention. The provisional attention threshold was derived from positive training OOF scores for approximately 80% yellow+red recall; `configs/risk_band_review.json` records the development-validation check. This is a UI review policy, not approval/refusal or a calibrated PD.
+
+`schema.sql` adds is_demo without deleting data. Mark integration fixtures explicitly as demos; they remain retrievable but are excluded from Overview, chart and recent-business lists. `scripts/check_risk_counts.py` tests all band boundaries, latest assessments, demo exclusion and filters in an isolated rolled-back transaction. `scripts/configure_risk_bands.py` regenerates the documented policy from saved predictions without model fitting. Do not casually rerun it after deploying a policy; version changes should be reviewed.

@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Request
 
 from backend.app.services.reporting import experiment_results
+from backend.app.services.risk_bands import POLICY
 
 router = APIRouter(prefix="/api/v1/model", tags=["Model KPIs"])
 
@@ -17,6 +18,7 @@ def model_info(request: Request):
         "numeric_features": bundle["numeric_features"],
         "categorical_features": bundle["categorical_features"],
         "calibrated": False,
+        "risk_band_policy": POLICY,
     }
 
 

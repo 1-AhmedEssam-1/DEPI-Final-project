@@ -60,7 +60,6 @@ with TestClient(app) as client:
     assert results["new"]["customer_id"]!=customer_id
     after=client.get("/api/v1/overview").json()
     assert after["total_applications"]==before["total_applications"]+2
-    assert after["assessed_applications"]==before["assessed_applications"]+2
     assert client.get("/api/v1/overview/activity?days=7").status_code==200
     assert client.get("/api/v1/assessments?status=assessed").json()["total"]>=2
     # Changed terms cannot silently reuse the saved snapshot.
@@ -68,7 +67,11 @@ with TestClient(app) as client:
     assert client.post("/api/v1/assessments",json=existing).status_code==422
     short={k:v for k,v in new.items() if k!="prepared_features"}
     assert client.post("/api/v1/assessments",json=short).status_code==422
-    results["overview"]=after
+    # These are integration demos, so exclude them from live business counters.
+    with storage.connection() as conn:
+        conn.execute("UPDATE loan_applications SET is_demo=true WHERE id IN (%s,%s)",
+                     (results["existing"]["application_id"],results["new"]["application_id"]))
+    results["overview"]=client.get("/api/v1/overview").json()
     results["note"]="Integration demo: complete dataset fixtures. New means newly registered business record, not validated cold-start scoring from the short form."
     (root/"tmp/postgres_prediction_results.json").write_text(json.dumps(results,indent=2))
     (root/"tmp/postgres_new_assessment_request.json").write_text(json.dumps(new,indent=2))
