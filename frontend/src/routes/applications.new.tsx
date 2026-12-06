@@ -46,7 +46,7 @@ function NewApplicationPage() {
     }
     try {
       const fields = new FormData(event.currentTarget);
-      const payload = buildApplication(fields, existing ? customer?.customer_id : undefined);
+      const payload = buildApplication(fields, existing ? customer : undefined);
       setReview(payload);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Please check the application fields.");
@@ -128,7 +128,8 @@ function NewApplicationPage() {
           <CustomerFields />
           </div>
         </fieldset>
-        <LoanFields />
+        <LoanFields key={existing && customer ? `${customer.customer_source}:${customer.customer_id}` : "draft"}
+          loan={existing ? customer?.loan : undefined} />
         </motion.div>
         <button className="application-primary">Review application</button>
       </form>
@@ -137,7 +138,7 @@ function NewApplicationPage() {
           busy={mutation.isPending} preparing={readingFeatures} saved={savedAssessmentId !== undefined}
           onEdit={() => { setReview(undefined); setPrepared(undefined); setReadingFeatures(false); setError(""); }}
           onSubmit={submitApplication}>
-          {!demoMode && !savedAssessmentId && <details className="dashboard-panel text-sm">
+          {!demoMode && !savedAssessmentId && (!existing || customer?.customer_source === "registered") && <details className="dashboard-panel text-sm">
             <summary className="cursor-pointer font-medium">Attach verified model features</summary>
             <p className="mt-2 text-muted">Use a JSON file with <code>prepared_features</code> that match the details above.</p>
             <input type="file" accept=".json,application/json" aria-label="Verified model features JSON"

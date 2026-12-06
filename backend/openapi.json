@@ -228,6 +228,20 @@
               "exclusiveMinimum": 0,
               "title": "Customer Id"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dataset",
+                "registered"
+              ],
+              "type": "string",
+              "default": "dataset",
+              "title": "Source"
+            }
           }
         ],
         "responses": {
@@ -488,6 +502,21 @@
               "existing"
             ],
             "title": "Customer Type"
+          },
+          "customer_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dataset",
+                  "registered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Source"
           },
           "customer_id": {
             "anyOf": [
