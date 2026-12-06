@@ -133,7 +133,8 @@ function NewApplicationPage() {
           <CustomerFields />
           </div>
         </fieldset>
-        <LoanFields />
+        <LoanFields key={existing && customer ? `${customer.customer_source}:${customer.customer_id}` : "draft"}
+          loan={existing ? customer?.loan : undefined} />
         </motion.div>
         <button className="application-primary">Review application</button>
       </form>
@@ -142,7 +143,7 @@ function NewApplicationPage() {
           busy={mutation.isPending} preparing={readingFeatures} saved={savedAssessmentId !== undefined}
           onEdit={() => { setReview(undefined); setPrepared(undefined); setReadingFeatures(false); setError(""); }}
           onSubmit={submitApplication}>
-          {!existing && !demoMode && !savedAssessmentId && <section className="dashboard-panel text-sm">
+          {!demoMode && !savedAssessmentId && (!existing || customer?.customer_source === "registered") && <section className="dashboard-panel text-sm">
             <h2 className="text-lg font-semibold">Upload remaining model features</h2>
             <p className="mt-2 text-muted">Choose a JSON file containing a <code>prepared_features</code> object with the features not supplied by this form. The backend combines both and checks for missing or conflicting values.</p>
             <input type="file" accept=".json,application/json" aria-label="Verified model features JSON"

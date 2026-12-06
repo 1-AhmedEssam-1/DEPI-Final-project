@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode }
 import { BriefcaseBusiness, CreditCard, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { labels, sectionTitles } from "../utils/applicationForm";
 import { demoMode, lookupCustomer } from "../services/applications";
-import { categories, displayCategory, type SavedCustomer } from "../types/application";
+import { categories, displayCategory, type CustomerSource, type SavedCustomer } from "../types/application";
 
 function FieldGroup({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (
@@ -29,13 +29,14 @@ function InputField({ name, required = true, ...props }: InputHTMLAttributes<HTM
 interface SelectProps {
   name: Name;
   options: readonly string[] | "yes-no";
+  defaultValue?: string;
   onChange?: (value: string) => void;
 }
-function SelectField({ name, options, onChange }: SelectProps) {
+function SelectField({ name, options, defaultValue = "", onChange }: SelectProps) {
   return (
     <label className="grid content-start gap-1.5 text-sm font-medium">
       {labels[name]}
-      <select className="select" name={name} defaultValue="" required onChange={event => onChange?.(event.target.value)}>
+      <select className="select" name={name} defaultValue={defaultValue} required onChange={event => onChange?.(event.target.value)}>
         <option value="" disabled>Select an option</option>
         {options === "yes-no" ? (
           <>
@@ -77,14 +78,14 @@ export function CustomerFields() {
   );
 }
 
-export function LoanFields() {
+export function LoanFields({ loan }: { loan?: SavedCustomer["loan"] }) {
   return (
     <FieldGroup title={sectionTitles.loan_request} icon={CreditCard}>
       {!demoMode && <p className="text-sm text-muted sm:col-span-2">Amounts are in dataset units.</p>}
-      <InputField name="requested_credit_amount" type="number" min="0.01" step="0.01" />
-      <SelectField name="contract_type" options={categories.contract_type} />
-      <InputField name="goods_price" type="number" min="0.01" step="0.01" required={false} />
-      <InputField name="quoted_annuity" type="number" min="0.01" step="0.01" required={false} />
+      <InputField name="requested_credit_amount" type="number" min="0.01" step="0.01" defaultValue={loan?.requested_credit_amount.toFixed(2)} />
+      <SelectField name="contract_type" options={categories.contract_type} defaultValue={loan?.contract_type} />
+      <InputField name="goods_price" type="number" min="0.01" step="0.01" required={false} defaultValue={loan?.goods_price?.toFixed(2)} />
+      <InputField name="quoted_annuity" type="number" min="0.01" step="0.01" required={false} defaultValue={loan?.quoted_annuity?.toFixed(2)} />
     </FieldGroup>
   );
 }
@@ -96,10 +97,18 @@ interface CustomerLookupProps {
 
 export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
   const [query, setQuery] = useState("");
+  const [source, setSource] = useState<CustomerSource>("registered");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
+
+  function clearLookup() {
+    active.current?.abort();
+    setBusy(false);
+    setError("");
+    onSelect(undefined);
+  }
 
   async function lookup() {
     if (!query.trim() || busy) return;
@@ -110,7 +119,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
     setBusy(true);
     onSelect(undefined);
     try {
-      const match = await lookupCustomer(query, "dataset", controller.signal);
+      const match = await lookupCustomer(query, source, controller.signal);
       if (!controller.signal.aborted) onSelect(match);
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Customer lookup failed.");
@@ -121,14 +130,21 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
 
   return (
     <section className="application-form dashboard-panel space-y-3">
+      {!demoMode && <label className="grid gap-2 text-sm font-medium">
+        ID source
+        <select className="select" value={source} onChange={event => {
+          setSource(event.target.value === "dataset" ? "dataset" : "registered");
+          clearLookup();
+        }}>
+          <option value="registered">Registered customer</option>
+          <option value="dataset">Training dataset</option>
+        </select>
+      </label>}
       <label className="grid gap-2 text-sm font-medium">
-        Customer ID
+        {source === "dataset" ? "Dataset applicant ID" : "Customer ID"}
         <input className="input" value={query} inputMode={demoMode ? "text" : "numeric"} placeholder={demoMode ? "SC-1001" : undefined} onChange={event => {
           setQuery(event.target.value);
-          active.current?.abort();
-          setBusy(false);
-          setError("");
-          onSelect(undefined);
+          clearLookup();
         }} onKeyDown={event => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -141,7 +157,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
       {error && <p role="alert">{error}</p>}
       {customer && (
         <div role="status" className="rounded-xl bg-canvas p-4 text-sm">
-          <strong>{customer.name ?? `Customer #${customer.customer_id}`}</strong>
+          <strong>{customer.name ?? `${source === "dataset" ? "Dataset applicant" : "Customer"} #${customer.customer_id}`}</strong>
           {customer.name && ` · ${customer.customer_id}`}
         </div>
       )}
