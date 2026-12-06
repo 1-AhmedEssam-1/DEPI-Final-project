@@ -3,6 +3,8 @@ Runs real HTTP predictions; marks created applications as demos afterwards.
 """
 from pathlib import Path
 from decimal import Decimal
+from datetime import date,timedelta
+from copy import deepcopy
 import sys,json,math
 from urllib.request import Request,urlopen
 root=Path(__file__).resolve().parents[2]
@@ -16,20 +18,37 @@ def call(path,body=None):
     with urlopen(request,timeout=60) as response:
         return json.load(response)
 
-source=json.loads((root/"tmp/postgres_prediction_results.json").read_text())["existing"]
-customer_id=source["customer_id"]
-snapshot=storage.load_customer_features(customer_id)
-assert snapshot, "The existing demo customer needs its complete verified fixture."
-context=snapshot["context"]
-profile=call(f"/api/v1/customers/{customer_id}")["profile"]
-assert profile==context["customer_profile"]
-reference=call(f"/api/v1/assessments/{source['assessment_id']}")
-assert reference["risk_status"]=="lower_risk", "Fixture is not a known green result."
-common={"loan_request":context["loan_request"],"assessment_date":context["application_date"]}
+# Known green prepared training applicant; selected before this test, not forced.
+customer_id=396899
+lookup=call(f"/api/v1/customers/{customer_id}")
+assert lookup["source"]=="prepared_training_dataset"
+config=json.loads((root/"backend/configs/model_config.json").read_text())
+recipe=json.loads((root/config["blend_run_folder"]/"recipe.json").read_text())
+source_folder=root/recipe["source_runs"]["lightgbm_v2"]["run_folder"].replace("\\","/")
+manifest=json.loads((source_folder/"feature_manifest.json").read_text())
+from backend.app.services.training_customers import load_training_customer
+customer=load_training_customer(customer_id,{"features":manifest["input_features"]})
+values=customer["features"]
+assert "TARGET" not in values and "SK_ID_CURR" not in values
+reference=call("/predict/features",{"features":values})
+assert reference["risk_status"]=="lower_risk"
+# The raw new-customer schema needs dates. These are fixture dates reconstructed
+# from dataset age/duration for this test only, not claimed real birth dates.
+profile=deepcopy(lookup["profile"])
+personal=profile["personal_information"]
+personal["date_of_birth"]=(date.today()-timedelta(days=round(personal.pop("age_years")*365.25))).isoformat()
+personal["number_of_children"]=int(personal["number_of_children"])
+personal["household_size"]=int(personal["household_size"])
+work=profile["education_and_employment"]
+years=work.pop("employment_years")
+work["employment_start_date"]=(date.today()-timedelta(days=round(years*365.25))).isoformat() if years is not None and years>=0 else None
+finance=profile["financial_profile"]
+finance["car_age_years"]=int(finance["car_age_years"]) if finance["owns_car"] and finance["car_age_years"] is not None else None
+common={"loan_request":lookup["loan_request"],"assessment_date":date.today().isoformat()}
 bodies={
  "existing":{"customer_type":"existing","customer_id":customer_id,**common},
- "new":{"customer_type":"new","customer_profile":profile,"prepared_features":snapshot["features"],**common}}
-results={"reference_assessment_id":source["assessment_id"],"before":call("/api/v1/overview"),"cases":{}}
+ "new":{"customer_type":"new","customer_profile":profile,"prepared_features":values,**common}}
+results={"source_training_id":customer_id,"before":call("/api/v1/overview"),"cases":{}}
 created=[]
 try:
     for name,body in bodies.items():
@@ -61,7 +80,7 @@ finally:
         with storage.connection() as conn:
             conn.execute("UPDATE loan_applications SET is_demo=true WHERE id=ANY(%s)",(created,))
     results["after_demo_exclusion"]=call("/api/v1/overview")
-    results["note"]="Same complete dataset fixture in both modes, using the fixture assessment date. Confirms inference consistency and storage, not repayment accuracy or short-form cold-start performance."
+    results["note"]="Same complete dataset fixture in both modes, with test-only reconstructed new-form dates. Confirms inference consistency and storage, not repayment accuracy or short-form cold-start performance."
     (root/"tmp/matching_green_test_results.json").write_text(json.dumps(results,indent=2))
     for name,body in bodies.items():
         (root/f"tmp/matching_green_{name}_request.json").write_text(json.dumps(body,indent=2))

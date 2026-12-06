@@ -115,6 +115,44 @@ class SavedPredictionTests(unittest.TestCase):
         self.assertEqual(metrics.status_code, 200, metrics.text)
         self.assertEqual(metrics.json()["selected_model"]["run_id"], self.bundle["model_version"])
 
+    def test_training_lookup_searches_full_file_without_target_or_database(self):
+        train_path = PROJECT_ROOT / "data/interim/recovered_history_v2/application_train_with_history.parquet"
+        file=parquet.ParquetFile(train_path)
+        for group in [0,file.num_row_groups-1]:
+            ids=file.read_row_group(group,columns=["SK_ID_CURR"]).column(0).to_pylist()
+            applicant_id=int(ids[0] if group==0 else ids[-1])
+            response=self.client.get(f"/api/v1/customers/{applicant_id}")
+            self.assertEqual(response.status_code,200,response.text)
+            record=response.json()
+            self.assertEqual(record["customer_id"],applicant_id)
+            self.assertEqual(record["source"],"prepared_training_dataset")
+            self.assertNotIn("TARGET",record)
+            self.assertNotIn("features",record)
+            self.assertIsNone(record["profile"]["personal_information"]["date_of_birth"])
+        self.assertEqual(self.client.get("/api/v1/customers/1").status_code,404)
+
+    def test_existing_training_row_predictions_and_changed_loan(self):
+        train_path=PROJECT_ROOT / "data/interim/recovered_history_v2/application_train_with_history.parquet"
+        first=next(parquet.ParquetFile(train_path).iter_batches(batch_size=1)).to_pandas().iloc[0]
+        applicant_id=int(first["SK_ID_CURR"])
+        lookup=self.client.get(f"/api/v1/customers/{applicant_id}").json()
+        loan=lookup["loan_request"]
+        response=self.client.post("/api/v1/assessments",json={"customer_type":"existing","customer_id":applicant_id,"loan_request":loan})
+        self.assertEqual(response.status_code,200,response.text)
+        direct=self.client.post("/predict/features",json={"features":json_features(first[self.bundle["features"]])})
+        self.assertAlmostEqual(response.json()["risk_score"],direct.json()["risk_score"],places=6)
+        self.assertFalse(response.json()["saved"])
+        from backend.app.services.training_customers import load_training_customer,loan_features
+        customer=load_training_customer(applicant_id,self.bundle)
+        changed={**loan,"requested_credit_amount":loan["requested_credit_amount"]*1.5,"quoted_annuity":None,"goods_price":None}
+        frame,effective=loan_features(customer,changed,self.bundle)
+        self.assertEqual(frame.iloc[0]["AMT_CREDIT"],changed["requested_credit_amount"])
+        self.assertIsNone(effective["quoted_annuity"])
+        self.assertTrue(pd.isna(frame.iloc[0]["ANNUITY_INCOME_RATIO"]))
+        self.assertAlmostEqual(frame.iloc[0]["CREDIT_INCOME_RATIO"],changed["requested_credit_amount"]/first["AMT_INCOME_TOTAL"])
+        self.assertNotIn("TARGET",frame)
+        self.assertNotIn("SK_ID_CURR",frame)
+
 
 if __name__ == "__main__":
     unittest.main()

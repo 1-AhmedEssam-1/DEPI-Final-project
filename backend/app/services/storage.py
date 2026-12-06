@@ -41,15 +41,25 @@ def load_customer_features(customer_id):
     with connection() as conn:
         return conn.execute("SELECT features, context FROM customer_feature_snapshots WHERE customer_id=%s", (customer_id,)).fetchone()
 
-def save_assessment(customer_id, profile, loan, assessment_date, result):
-    is_new = customer_id is None
+def save_assessment(customer_id, profile, loan, assessment_date, result, source_applicant_id=None):
+    is_new = customer_id is None and source_applicant_id is None
     # The context manager commits all three records together, or rolls them back.
     with connection() as conn:
+        if source_applicant_id is not None:
+            # Serialize registration for this source ID to avoid duplicate mappings.
+            conn.execute("SELECT pg_advisory_xact_lock(%s)",(source_applicant_id,))
+            link=conn.execute("SELECT customer_id FROM dataset_customer_links WHERE source_applicant_id=%s",(source_applicant_id,)).fetchone()
+            if link:
+                customer_id=link["customer_id"]
+            else:
+                customer_id=conn.execute("INSERT INTO customers(profile,source) VALUES(%s,%s) RETURNING id",(Jsonb(profile),"prepared_training_dataset")).fetchone()["id"]
+                conn.execute("INSERT INTO dataset_customer_links(source_applicant_id,customer_id) VALUES(%s,%s)",(source_applicant_id,customer_id))
         if is_new:
             customer_id = conn.execute("INSERT INTO customers (profile,source) VALUES (%s,%s) RETURNING id", (Jsonb(profile), "assessment")).fetchone()["id"]
-        application_id = conn.execute("INSERT INTO loan_applications (customer_id,profile,loan,assessment_date) VALUES (%s,%s,%s,%s) RETURNING id", (customer_id,Jsonb(profile),Jsonb(loan),assessment_date)).fetchone()["id"]
+        application_id = conn.execute("INSERT INTO loan_applications (customer_id,profile,loan,assessment_date,source_applicant_id) VALUES (%s,%s,%s,%s,%s) RETURNING id", (customer_id,Jsonb(profile),Jsonb(loan),assessment_date,source_applicant_id)).fetchone()["id"]
         assessment_id = conn.execute("INSERT INTO assessments (application_id,result) VALUES (%s,%s) RETURNING id", (application_id,Jsonb(result))).fetchone()["id"]
-    return {**result,"customer_type":"new" if is_new else "existing","customer_id":customer_id,
+    return {**result,"customer_type":"new" if is_new else "existing","customer_id":source_applicant_id if source_applicant_id is not None else customer_id,
+            "registered_customer_id":customer_id,"dataset_applicant_id":source_applicant_id,
             "application_id":application_id,"assessment_id":assessment_id,
             "assessment_status":"assessed","saved":True,"storage_configured":True}
 
@@ -90,7 +100,7 @@ def list_assessments(status, limit, offset):
     source=" FROM loan_applications l " + LATEST_ASSESSMENT + " WHERE NOT l.is_demo AND (" + condition + ")"
     with connection() as conn:
         total=conn.execute("SELECT count(*) AS n"+source).fetchone()["n"]
-        items=conn.execute("""SELECT l.id AS application_id,l.customer_id,l.submitted_at,
+        items=conn.execute("""SELECT l.id AS application_id,l.customer_id,l.source_applicant_id AS dataset_applicant_id,l.submitted_at,
             l.loan->'requested_credit_amount' AS requested_credit_amount,
             a.id AS assessment_id,
             CASE WHEN a.id IS NULL THEN 'awaiting' ELSE 'assessed' END AS assessment_status,
@@ -101,7 +111,7 @@ def list_assessments(status, limit, offset):
 
 def get_assessment(assessment_id):
     with connection() as conn:
-        row=conn.execute("""SELECT a.id AS assessment_id,a.application_id,l.customer_id,a.result,a.created_at
+        row=conn.execute("""SELECT a.id AS assessment_id,a.application_id,l.customer_id,l.source_applicant_id AS dataset_applicant_id,a.result,a.created_at
           FROM assessments a JOIN loan_applications l ON l.id=a.application_id WHERE a.id=%s""",(assessment_id,)).fetchone()
     if row:
         result = row.pop("result")
