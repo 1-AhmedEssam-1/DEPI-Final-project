@@ -1,168 +1,101 @@
-# PostgreSQL integration update
-
-PostgreSQL storage is now implemented. The endpoint paths and assessment request shapes below are unchanged, but historical statements about storage being deferred are superseded by this section.
-
-With DATABASE_URL configured and tables initialized:
-- GET /api/v1/overview returns total_applications, assessed_applications, awaiting_assessment.
-- GET /api/v1/overview/activity?days=7 (or 30) returns days and items containing date, submitted, assessed.
-- GET /api/v1/assessments returns items, total, limit, offset, status. Each item has application_id, customer_id, submitted_at, requested_credit_amount, assessment_id and assessment_status.
-- GET /api/v1/customers/{id} returns customer_id, profile, source; unknown ID returns 404.
-- POST /api/v1/assessments saves a successful prediction and returns actual customer_id, application_id, assessment_id, saved=true and assessment_status=assessed, in addition to the model result.
-- GET /api/v1/assessments/{id} returns the saved result and record identifiers.
-
-An existing customer's verified snapshot is reused only when profile, loan and assessment date match exactly. New terms require freshly prepared features. Incomplete short forms still return 422 and are not saved. Database disconnected returns 503. Counts start from actual business records, not Kaggle population totals. No automatic retry deduplication is implemented: do not submit again while a request is pending.
-
-The original contract follows for JSON examples and field definitions; the request examples and model endpoints below remain applicable.
-
----
-
 # React frontend API contract
 
-Base URL: `http://localhost:8000`. JSON requests use `Content-Type: application/json`.
+Base URL: `http://localhost:8000`. Send JSON with `Content-Type: application/json`.
+Three pages: Overview, Assessment (new/existing customer tabs), Model performance.
 
-Three pages: **Overview**, **Assessment** (New customer / Existing customer), **Model performance**. A loan application is created conceptually inside Assessment; there is no separate application creation API or page required. React can keep its own page URLs; they are independent of API paths.
+## Overview: five cards
 
-## 1. Overview
+`GET /api/v1/overview` returns:
 
-| Method | Endpoint | Job | Current state |
+```json
+{
+  "total_applications": 0,
+  "risk_applications": 0,
+  "needs_attention_applications": 0,
+  "lower_risk_applications": 0,
+  "approved_loan_amount": 0
+}
+```
+
+These are real saved loan applications in PostgreSQL, not training/validation/test population counts and not unique customer counts. Explicit demo applications (`is_demo=true`) are excluded. Importing or looking up a customer alone does not increase any card. The latest assessment determines each application's band; repeated assessments don't count the application twice.
+
+| Card | Response field | Color | Score condition |
 |---|---|---|---|
-| GET | `/api/v1/overview` | Total, assessed, awaiting application counts | Available with PostgreSQL |
-| GET | `/api/v1/overview/activity?days=7` | Daily submitted/assessed events | Available with PostgreSQL |
-| GET | `/api/v1/overview/activity?days=30` | Same chart, 30 days | Available with PostgreSQL |
-| GET | `/api/v1/assessments?status=all&limit=10&offset=0` | Recent records table | Available with PostgreSQL |
-| GET | `/api/v1/assessments?status=awaiting&limit=10&offset=0` | Awaiting filter | Available with PostgreSQL |
-| GET | `/api/v1/assessments?status=assessed&limit=10&offset=0` | Assessed filter | Available with PostgreSQL |
-| GET | `/api/v1/assessments/{assessment_id}` | Saved assessment details | Available with PostgreSQL |
+| All loan applications | total_applications | Neutral | All saved non-demo loan requests |
+| At risk | risk_applications | Red | score >= saved risk threshold |
+| Needs attention | needs_attention_applications | Yellow | attention threshold <= score < risk threshold |
+| Lower risk | lower_risk_applications | Green | score < attention threshold |
+| Total approved loan amount | approved_loan_amount | Green / neutral | Sum of requested amounts for green applications |
 
-Counters represent loan applications, not unique customers: an existing customer can request multiple loans. If DATABASE_URL is missing, these routes return HTTP 503 (the current message instructs setting DATABASE_URL):
+Current boundaries: attention `0.12431740950127176`, risk `0.2743840341477459`. Read policy from `/api/v1/model/info` rather than duplicating constants in React. The attention boundary is provisional: selected from training OOF scores to flag about 80% of observed positives in yellow+red; the report in `backend/configs/risk_band_review.json` checks the reused development-validation sample. It is not a validated lending policy or calibrated probability. For this demo, the product rule is **green = approved**. The amount card uses that rule and sums each non-demo application's requested amount once, based on its latest assessment. Yellow, red, unassessed and demo applications contribute nothing. An empty green set returns 0. This is not money actually disbursed, a manual approval record, or a repayment guarantee; red does not mean refused. Amounts remain in DATASET_UNITS, not automatically EGP.
 
-```json
-{"detail":{"code":"storage_not_configured","message":"Customer lookup, saved records and overview activity need a storage connection. No database is configured yet.","storage_configured":false}}
-```
+Requests without an assessment are not assigned green. They count only toward the total, if saved. Current creation saves only successful assessments, so incomplete forms are not persisted or counted. The three bands partition assessed applications, not necessarily every possible pending request.
 
-Display an unavailable state. Do not label sample values as live data. Successful responses are described in the PostgreSQL integration section above. Intended overview fields are `total_applications`, `assessed_applications`, `awaiting_assessment`; intended activity points contain date, submitted count and assessed count. Use the implemented response fields in the integration section.
+### Table and chart
 
-## 2. Assessment
+`GET /api/v1/assessments?status=all&limit=10&offset=0`
 
-The Review application screen can be a local React preview before submission. It does not need an endpoint. Final submission calls **one endpoint** for either tab: `POST /api/v1/assessments`.
+Allowed status values: `all`, `risk`, `needs_attention`, `lower_risk`. Legacy `assessed` and `awaiting` remain supported. Use the first four for the updated interface.
+Response: items, total, limit, offset, status. Items contain application_id, customer_id, submitted_at, requested_credit_amount, assessment_id, assessment_status and risk_status.
+Risk status: `risk` = red; `needs_attention` = yellow; `lower_risk` = green; null = no assessment. Keep risk_status separate from assessment_status.
 
-### New customer request
+`GET /api/v1/overview/activity?days=7` or `days=30`: returns days and items of date, submitted, assessed. Demo events are excluded from the chart too.
+`GET /api/v1/assessments/{assessment_id}` retrieves a saved result.
 
-```json
-{
-  "customer_type": "new",
-  "customer_profile": {
-    "personal_information": {
-      "date_of_birth": "1995-06-15",
-      "family_status": "Married",
-      "number_of_children": 1,
-      "household_size": 3
-    },
-    "education_and_employment": {
-      "education_level": "Higher education",
-      "income_type": "Working",
-      "occupation": "Accountants",
-      "employment_start_date": "2020-03-01"
-    },
-    "financial_profile": {
-      "total_income": 180000,
-      "housing_situation": "House / apartment",
-      "owns_property": true,
-      "owns_car": false,
-      "car_age_years": null
-    }
-  },
-  "loan_request": {
-    "requested_credit_amount": 100000,
-    "contract_type": "Cash loans",
-    "goods_price": null,
-    "quoted_annuity": null,
-    "currency": "DATASET_UNITS"
-  }
-}
-```
+## Assessment
 
-`assessment_date` is optional (YYYY-MM-DD, default today). Omit `customer_id` for new customers. `total_income` means annual income. Dates cannot be future/inconsistent; household size includes the applicant. Send JSON booleans, numbers and nulls, not display strings. Car age must be null if the person has no car. Category values should match training labels. Dataset monetary units have not been established as EGP: no currency conversion is implemented.
+The local React Review screen needs no separate endpoint. Submit both modes to `POST /api/v1/assessments`.
 
-New customer + new loan + assessment are saved together with automatically generated, distinct customer/application/assessment IDs. Successful complete-input requests now generate and save those IDs.
+### New customer
 
-### Existing customer request
+See `backend/examples/new_assessment.json` for the complete short-form example:
+- customer_type: new
+- customer_profile.personal_information: date_of_birth, family_status, number_of_children, household_size
+- customer_profile.education_and_employment: education_level, income_type, occupation (nullable), employment_start_date (nullable)
+- customer_profile.financial_profile: total_income (annual), housing_situation, owns_property, owns_car, car_age_years (nullable)
+- loan_request: requested_credit_amount, contract_type, goods_price (nullable), quoted_annuity (nullable), currency (DATASET_UNITS)
 
-1. Find customer: `GET /api/v1/customers/123` (numeric business customer ID).
-2. Display and confirm the stored profile.
-3. Enter a **new** loan request and submit:
+Do not supply customer_id for a new customer. Numbers are JSON numbers, ownership fields booleans, and unavailable values null. Car age must be null when owns_car is false. Monetary units have not been established as EGP. No currency conversion is implemented. Assessment date is optional, defaults to today, and cannot be future/inconsistent with profile dates.
+
+The short form does not contain the full 537-feature model record. Additional verified inputs are required; without them the API returns 422 `feature_data_incomplete` and saves nothing. An integration may supply `prepared_features` containing all required feature names. Null represents a genuinely unavailable measurement, not a shortcut to validated short-form predictions.
+
+### Existing customer
+
+1. `GET /api/v1/customers/{customer_id}` returns customer_id, profile and source from PostgreSQL (404 if unknown).
+2. Confirm their profile and enter new loan terms.
+3. Submit customer_type=existing, customer_id and loan_request to the same assessment endpoint; omit customer_profile.
+
+A saved verified feature snapshot is reused only for its exact profile, loan and date. Changed loan terms/date need refreshed prepared features. Business customer IDs differ from dataset application IDs SK_ID_CURR. Screenshot names/IDs are not automatically seeded customers.
+
+### Prediction result
+
+A successful request returns actual customer_id, application_id, assessment_id, saved=true and assessment_status=assessed, plus risk_score, threshold, review_required, model_version, individual_scores, note and:
 
 ```json
 {
-  "customer_type": "existing",
-  "customer_id": 123,
-  "loan_request": {
-    "requested_credit_amount": 100000,
-    "contract_type": "Cash loans",
-    "goods_price": null,
-    "quoted_annuity": null,
-    "currency": "DATASET_UNITS"
-  }
+  "risk_status": "needs_attention",
+  "risk_color": "yellow",
+  "attention_threshold": 0.12431740950127176,
+  "risk_policy_version": "attention_oof_recall80_v1"
 }
 ```
 
-Do not send `customer_profile` in existing mode. Lookup reads PostgreSQL and returns customer_id, profile and source. It returns 404 for unknown IDs or 503 if the database is disconnected. Fake screenshot IDs such as `SC-1001` are not seeded records. A business customer ID is separate from Kaggle's application ID `SK_ID_CURR`.
+The saved original review_required flag remains score >= the red threshold. Yellow is an additional attention category; it does not change historical model evaluations. No automatic approve/refuse decision is made. Successful complete-input scoring without configured storage returns saved=false and null record IDs.
 
-### Feature availability and scoring result
+## Model performance
 
-The selected models need a 537-column prepared record. The short form supplies only a subset. Without additional verified inputs, submission returns HTTP 422:
+- `GET /api/v1/model/info`: selected model version, feature names, weights, threshold, risk_band_policy.
+- `GET /api/v1/model/experiments`: saved experiment list for dropdown/comparison.
+- `GET /api/v1/model/metrics`: selected model metrics and experiments.
 
-```json
-{"detail":{"code":"feature_data_incomplete","message":"Additional feature data is required before scoring. No assessment has been saved.","assessment_status":"awaiting_data","saved":false,"missing_feature_count":1,"missing_features":["example_feature"]}}
-```
-
-The count/list above are illustrative; actual missing names are computed by the API. `awaiting_data` is an unsaved request state, not a persisted Overview entry.
-
-An integration can provide optional top-level `prepared_features` with every required feature, including explicit nulls for genuinely unknown values. Retrieve the exact names from `GET /predict/features`. These inputs are validated against profile/loan facts. Recompute affected ratios and amounts for the new loan; do not reuse a stale loan row. This is a technical integration field, not a frontend form expansion or proof that the reduced form has validated predictive performance.
-
-Without storage configuration, complete matching prepared inputs return the unsaved HTTP 200 example below. With PostgreSQL connected, IDs are populated, saved is true, storage_configured is true and assessment_status is assessed:
-
-```json
-{
-  "applicant_id": null,
-  "risk_score": 0.32,
-  "review_required": true,
-  "threshold": 0.2743840341477459,
-  "model_version": "selected-saved-run-id",
-  "individual_scores": {"example_model": 0.32},
-  "note": "See actual response for the score interpretation.",
-  "customer_type": "new",
-  "customer_id": null,
-  "assessment_id": null,
-  "application_id": null,
-  "assessment_status": "scored_not_saved",
-  "saved": false,
-  "storage_configured": false
-}
-```
-
-Scores and model names in this example are illustrative. `review_required` uses the saved decision threshold; do not invent medium/high bands. It is not an automatic loan approval/rejection, nor a calibrated probability of repayment.
-
-## 3. Model performance (unchanged)
-
-| Method | Endpoint | Use |
-|---|---|---|
-| GET | `/api/v1/model/info` | Selected model version, 537 features, weights and threshold |
-| GET | `/api/v1/model/experiments` | Recorded experiments for model dropdown and comparison bars |
-| GET | `/api/v1/model/metrics` | Selected model metrics, confusion counts and experiments |
-
-Use the returned experiment `run_id` as the stable selection key. Display that record's own metrics and threshold together. ROC-AUC, precision, recall and confusion counts refer to saved development-validation results, not live repayment outcomes. Missing historical metrics should display unavailable, not zero. This page reads artifacts and does not require a database.
+Use experiment run_id as the selection key and its own metrics/threshold together. Metrics are recorded development-validation results, not live repayment outcomes. Missing metrics should display unavailable, not zero. This page reads artifacts, independently of PostgreSQL.
 
 ## Supporting endpoints
 
-| Method | Endpoint | Use |
-|---|---|---|
-| GET | `/health` | Models loaded and version |
-| GET | `/ready` | Models ready, storage configuration and business workflow readiness separately |
-| GET | `/predict/features` | Required numeric/categorical feature names |
-| POST | `/predict/features` | Advanced direct prepared-feature prediction |
-| POST | `/predict` | Dataset demonstration lookup by `applicant_id` from configured prepared test data |
+- `GET /health`: model state/version.
+- `GET /ready`: configured database connectivity and model readiness.
+- `GET /predict/features`: exact required numeric/categorical feature names.
+- `POST /predict/features`: advanced direct scoring from a complete feature dictionary.
+- `POST /predict`: demonstration lookup in prepared dataset Parquet by applicant_id. This does not create a business application.
 
-The dataset demo `/predict` does not look up a real business customer and does not save an assessment. `/ready` checks the configured database connection as well as model readiness.
-
-Removed: `/api/v1/applications` and its subroutes; `POST /api/v1/customers`; `PATCH /api/v1/customers/{id}`. PostgreSQL is connected through DATABASE_URL; SQLite is not used. `backend/openapi.json` contains the current implemented request schemas.
+Database unconfigured/unreachable returns 503; show unavailable rather than invented zeros. PostgreSQL uses local ignored backend/.env. Credentials and database files are not committed. backend/openapi.json documents implemented request schemas. No separate /api/v1/applications creation routes are used. A customer may submit multiple distinct loan applications. Repeated POSTs are not automatically deduplicated; disable repeated submit while pending.

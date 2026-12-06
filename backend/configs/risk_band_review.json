@@ -1,0 +1,54 @@
+{
+  "policy": {
+    "version": "attention_oof_recall80_v1",
+    "model_version": "20261203T213403_810318Z_9a1907",
+    "attention_threshold": 0.12431740950127176,
+    "risk_threshold": 0.2743840341477459,
+    "provisional": true,
+    "method": "20th percentile of positive training OOF scores; approximately 80% OOF recall for yellow + red",
+    "note": "Uncalibrated model score bands. Not safe/approved/refused; validation is reused development data.",
+    "source_sha256": "87de890479b5539197cd460410064022cd165032967746669ecbb986c6b1bc4b"
+  },
+  "summaries": {
+    "training_oof": [
+      {
+        "band": "lower_risk",
+        "applications": 144214,
+        "payment_difficulties": 3972,
+        "observed_positive_rate": 0.027542402263303147
+      },
+      {
+        "band": "needs_attention",
+        "applications": 67660,
+        "payment_difficulties": 6757,
+        "observed_positive_rate": 0.09986698196866686
+      },
+      {
+        "band": "risk",
+        "applications": 34134,
+        "payment_difficulties": 9131,
+        "observed_positive_rate": 0.26750454092693504
+      }
+    ],
+    "development_validation": [
+      {
+        "band": "lower_risk",
+        "applications": 35910,
+        "payment_difficulties": 984,
+        "observed_positive_rate": 0.02740183792815372
+      },
+      {
+        "band": "needs_attention",
+        "applications": 16859,
+        "payment_difficulties": 1600,
+        "observed_positive_rate": 0.09490479862388042
+      },
+      {
+        "band": "risk",
+        "applications": 8734,
+        "payment_difficulties": 2381,
+        "observed_positive_rate": 0.272612777650561
+      }
+    ]
+  }
+}

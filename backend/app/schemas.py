@@ -113,6 +113,10 @@ class FeatureRequest(BaseModel):
 
 
 class PredictionResponse(BaseModel):
+    risk_status: Literal["risk", "needs_attention", "lower_risk"]
+    risk_color: Literal["red", "yellow", "green"]
+    attention_threshold: float
+    risk_policy_version: str
     applicant_id: int | None
     risk_score: float = Field(ge=0, le=1)
     review_required: bool

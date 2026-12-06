@@ -26,3 +26,6 @@ CREATE TABLE IF NOT EXISTS assessments (
 );
 CREATE INDEX IF NOT EXISTS assessments_application_idx ON assessments(application_id);
 CREATE INDEX IF NOT EXISTS applications_submitted_idx ON loan_applications(submitted_at);
+
+-- Exclude explicitly identified integration demos from business Overview counts.
+ALTER TABLE loan_applications ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;

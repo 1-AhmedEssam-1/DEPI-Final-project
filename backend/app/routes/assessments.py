@@ -74,7 +74,7 @@ def create_assessment(body: AssessmentCreate, request: Request):
 
 
 @router.get("")
-def list_assessments(status: Literal["all", "awaiting", "assessed"] = "all",
+def list_assessments(status: Literal["all", "awaiting", "assessed", "risk", "needs_attention", "lower_risk"] = "all",
                      limit: int = Query(default=10, ge=1, le=100), offset: int = Query(default=0, ge=0)):
     return storage.list_assessments(status, limit, offset)
 

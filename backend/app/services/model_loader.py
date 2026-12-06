@@ -7,6 +7,7 @@ import math
 
 import joblib
 from catboost import CatBoostClassifier
+from backend.app.services.risk_bands import POLICY
 
 
 # This works on another computer too: no personal drive or username is stored.
@@ -39,6 +40,8 @@ def load_models():
         raise ValueError("The saved blend recipe and run record disagree.")
     if recipe["source_runs"] != blend_record["source_runs"]:
         raise ValueError("The recipe refers to different source models.")
+    if POLICY["model_version"] != blend_record["run_id"] or POLICY["risk_threshold"] != recipe["threshold"]:
+        raise ValueError("Risk band policy does not match the selected saved blend.")
     weights = recipe["weights"]
     required_models = {"lightgbm_v2", "xgboost_v2", "catboost_v2"}
     if set(weights) != required_models or set(recipe["source_runs"]) != required_models:
