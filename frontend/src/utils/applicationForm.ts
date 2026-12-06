@@ -1,4 +1,4 @@
-import { applicationSchema, loanSchema, type ApplicationRequest, type Submission, type FieldName } from "../types/application";
+import { applicationSchema, loanSchema, type ApplicationRequest, type SavedCustomer, type Submission, type FieldName } from "../types/application";
 
 export const labels = {
   date_of_birth: "Date of birth",
@@ -17,6 +17,7 @@ export const labels = {
   requested_credit_amount: "Requested credit amount",
   contract_type: "Contract type",
   goods_price: "Goods price",
+  quoted_annuity: "Quoted annuity",
 } satisfies Record<FieldName, string>;
 
 export const sectionTitles = {
@@ -26,7 +27,7 @@ export const sectionTitles = {
   loan_request: "Loan request",
 } satisfies Record<keyof ApplicationRequest, string>;
 
-export function buildApplication(data: FormData, customerId?: string): Submission {
+export function buildApplication(data: FormData, customer?: SavedCustomer): Submission {
   function value(name: FieldName) {
     return String(data.get(name) ?? "").trim();
   }
@@ -41,10 +42,11 @@ export function buildApplication(data: FormData, customerId?: string): Submissio
       requested_credit_amount: number("requested_credit_amount"),
       contract_type: value("contract_type"),
       goods_price: value("goods_price") ? number("goods_price") : null,
+      quoted_annuity: value("quoted_annuity") ? number("quoted_annuity") : null,
   });
   if (!loanResult.success) throw new Error(loanResult.error.issues.map(issue => issue.message).join(" "));
   const loan = loanResult.data;
-  if (customerId) return { customer_id: customerId, loan_request: loan };
+  if (customer) return { customer_id: customer.customer_id, customer_source: customer.customer_source, loan_request: loan };
   const ownsCar = value("owns_car") === "true";
   const result = applicationSchema.safeParse({
     personal_information: {

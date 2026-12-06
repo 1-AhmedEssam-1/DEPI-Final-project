@@ -80,9 +80,11 @@ export function CustomerFields() {
 export function LoanFields() {
   return (
     <FieldGroup title={sectionTitles.loan_request} icon={CreditCard}>
+      {!demoMode && <p className="text-sm text-muted sm:col-span-2">Amounts are in dataset units.</p>}
       <InputField name="requested_credit_amount" type="number" min="0.01" step="0.01" />
       <SelectField name="contract_type" options={categories.contract_type} />
-      <InputField name="goods_price" type="number" min="0" step="0.01" required={false} />
+      <InputField name="goods_price" type="number" min="0.01" step="0.01" required={false} />
+      <InputField name="quoted_annuity" type="number" min="0.01" step="0.01" required={false} />
     </FieldGroup>
   );
 }
@@ -121,7 +123,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
     <section className="application-form dashboard-panel space-y-3">
       <label className="grid gap-2 text-sm font-medium">
         Customer ID
-        <input className="input" value={query} placeholder={demoMode ? "SC-1001" : undefined} onChange={event => {
+        <input className="input" value={query} inputMode={demoMode ? "text" : "numeric"} placeholder={demoMode ? "SC-1001" : undefined} onChange={event => {
           setQuery(event.target.value);
           active.current?.abort();
           setBusy(false);
@@ -139,7 +141,8 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
       {error && <p role="alert">{error}</p>}
       {customer && (
         <div role="status" className="rounded-xl bg-canvas p-4 text-sm">
-          <strong>{customer.name}</strong> · {customer.customer_id}
+          <strong>{customer.name ?? `Customer #${customer.customer_id}`}</strong>
+          {customer.name && ` · ${customer.customer_id}`}
         </div>
       )}
     </section>

@@ -1,11 +1,12 @@
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CustomerFields, CustomerLookup, LoanFields } from "../components/ApplicationFields";
 import { ApplicationReview } from "../components/ApplicationReview";
-import { assessApplication, demoMode, resultKey, saveApplication, submissionIntent } from "../services/applications";
+import { demoMode, resultKey, submitAssessment } from "../services/applications";
 import { queryClient } from "../services/http";
-import type { Submission, SavedCustomer } from "../types/application";
+import { preparedAssessmentSchema, type PreparedAssessment, type Submission, type SavedCustomer } from "../types/application";
 import { buildApplication } from "../utils/applicationForm";
 
 export const Route = createFileRoute("/applications/new")({ head: () => ({ meta: [{ title: "New application · ScoreCast" }] }), component: NewApplicationPage });
@@ -15,9 +16,11 @@ function NewApplicationPage() {
   const [customerType, setCustomerType] = useState<"New customer" | "Existing customer">("New customer");
   const [customer, setCustomer] = useState<SavedCustomer>();
   const [review, setReview] = useState<Submission>();
-  const [savedId, setSavedId] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [savedAssessmentId, setSavedAssessmentId] = useState<string>();
+  const [prepared, setPrepared] = useState<PreparedAssessment>();
+  const [readingFeatures, setReadingFeatures] = useState(false);
   const [error, setError] = useState("");
+  const mutation = useMutation({ mutationFn: submitAssessment, retry: false });
   const existing = customerType === "Existing customer";
   const reduceMotion = useReducedMotion();
   const sending = useRef(false);
@@ -50,28 +53,45 @@ function NewApplicationPage() {
     }
   }
 
+  async function attachFeatures(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    setError("");
+    setPrepared(undefined);
+    setReadingFeatures(Boolean(file));
+    if (!file) return;
+    const isCurrent = () => input.isConnected && input.files?.[0] === file;
+    try {
+      const parsed = preparedAssessmentSchema.safeParse(JSON.parse(await file.text()));
+      if (!parsed.success) throw new Error("Choose a JSON file with a prepared_features object and an optional assessment_date.");
+      if (isCurrent()) setPrepared(parsed.data);
+    } catch (cause) {
+      if (isCurrent()) setError(cause instanceof SyntaxError ? "The feature file is not valid JSON." : cause instanceof Error ? cause.message : "Could not read the feature file.");
+    } finally {
+      if (isCurrent()) setReadingFeatures(false);
+    }
+  }
+
   async function submitApplication() {
-    if (!review || sending.current) return;
+    if (!review || readingFeatures || sending.current) return;
     sending.current = true;
-    setBusy(true);
     setError("");
     try {
-      const intent = await submissionIntent(review);
-      const applicationId = savedId ?? await saveApplication(review, intent.key);
-      setSavedId(applicationId);
-      const result = await assessApplication(applicationId, review.loan_request, intent.key + "-assess");
-      queryClient.setQueryData(resultKey(applicationId), result);
-      void queryClient.invalidateQueries({ queryKey: ["overview"] });
+      let assessmentId = savedAssessmentId;
+      if (!assessmentId) {
+        const result = await mutation.mutateAsync({ application: review, prepared });
+        assessmentId = result.assessmentId;
+        setSavedAssessmentId(assessmentId);
+        queryClient.setQueryData(resultKey(assessmentId), result);
+        void queryClient.invalidateQueries({ queryKey: ["overview"] });
+      }
       await navigate({
-        to: "/applications/$applicationId/result",
-        params: { applicationId },
+        to: "/applications/$assessmentId/result",
+        params: { assessmentId },
       });
-      intent.complete();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Submission failed. Please try again.");
     } finally {
       sending.current = false;
-      setBusy(false);
     }
   }
 
@@ -113,9 +133,21 @@ function NewApplicationPage() {
         <button className="application-primary">Review application</button>
       </form>
       {review && (
-        <ApplicationReview application={review} customerName={existing ? customer?.name : undefined}
-          busy={busy} saved={savedId !== undefined} onEdit={() => { setReview(undefined); setError(""); }}
-          onSubmit={submitApplication} />
+        <ApplicationReview application={review} customer={existing ? customer : undefined}
+          busy={mutation.isPending} preparing={readingFeatures} saved={savedAssessmentId !== undefined}
+          onEdit={() => { setReview(undefined); setPrepared(undefined); setReadingFeatures(false); setError(""); }}
+          onSubmit={submitApplication}>
+          {!demoMode && !savedAssessmentId && <details className="dashboard-panel text-sm">
+            <summary className="cursor-pointer font-medium">Attach verified model features</summary>
+            <p className="mt-2 text-muted">Use a JSON file with <code>prepared_features</code> that match the details above.</p>
+            <input type="file" accept=".json,application/json" aria-label="Verified model features JSON"
+              className="mt-3 block max-w-full" disabled={mutation.isPending} onChange={event => void attachFeatures(event.currentTarget)} />
+            {prepared && <p role="status" className="mt-2 text-muted">
+              {Object.keys(prepared.prepared_features).length} model features attached
+              {prepared.assessment_date && ` · Assessment date ${prepared.assessment_date}`}
+            </p>}
+          </details>}
+        </ApplicationReview>
       )}
       {error && <p ref={alert} tabIndex={-1} role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
     </section>

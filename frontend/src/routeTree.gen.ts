@@ -12,7 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ModelPerformanceRouteImport } from './routes/model-performance'
 import { Route as ApplicationsNewRouteImport } from './routes/applications.new'
-import { Route as ApplicationsApplicationIdResultRouteImport } from './routes/applications.$applicationId.result'
+import { Route as ApplicationsAssessmentIdResultRouteImport } from './routes/applications.$assessmentId.result'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,10 +29,10 @@ const ApplicationsNewRoute = ApplicationsNewRouteImport.update({
   path: '/applications/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApplicationsApplicationIdResultRoute =
-  ApplicationsApplicationIdResultRouteImport.update({
-    id: '/applications/$applicationId/result',
-    path: '/applications/$applicationId/result',
+const ApplicationsAssessmentIdResultRoute =
+  ApplicationsAssessmentIdResultRouteImport.update({
+    id: '/applications/$assessmentId/result',
+    path: '/applications/$assessmentId/result',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -40,20 +40,20 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/model-performance': typeof ModelPerformanceRoute
   '/applications/new': typeof ApplicationsNewRoute
-  '/applications/$applicationId/result': typeof ApplicationsApplicationIdResultRoute
+  '/applications/$assessmentId/result': typeof ApplicationsAssessmentIdResultRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/model-performance': typeof ModelPerformanceRoute
   '/applications/new': typeof ApplicationsNewRoute
-  '/applications/$applicationId/result': typeof ApplicationsApplicationIdResultRoute
+  '/applications/$assessmentId/result': typeof ApplicationsAssessmentIdResultRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/model-performance': typeof ModelPerformanceRoute
   '/applications/new': typeof ApplicationsNewRoute
-  '/applications/$applicationId/result': typeof ApplicationsApplicationIdResultRoute
+  '/applications/$assessmentId/result': typeof ApplicationsAssessmentIdResultRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -61,26 +61,26 @@ export interface FileRouteTypes {
     | '/'
     | '/model-performance'
     | '/applications/new'
-    | '/applications/$applicationId/result'
+    | '/applications/$assessmentId/result'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/model-performance'
     | '/applications/new'
-    | '/applications/$applicationId/result'
+    | '/applications/$assessmentId/result'
   id:
     | '__root__'
     | '/'
     | '/model-performance'
     | '/applications/new'
-    | '/applications/$applicationId/result'
+    | '/applications/$assessmentId/result'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ModelPerformanceRoute: typeof ModelPerformanceRoute
   ApplicationsNewRoute: typeof ApplicationsNewRoute
-  ApplicationsApplicationIdResultRoute: typeof ApplicationsApplicationIdResultRoute
+  ApplicationsAssessmentIdResultRoute: typeof ApplicationsAssessmentIdResultRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -106,11 +106,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApplicationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/applications/$applicationId/result': {
-      id: '/applications/$applicationId/result'
-      path: '/applications/$applicationId/result'
-      fullPath: '/applications/$applicationId/result'
-      preLoaderRoute: typeof ApplicationsApplicationIdResultRouteImport
+    '/applications/$assessmentId/result': {
+      id: '/applications/$assessmentId/result'
+      path: '/applications/$assessmentId/result'
+      fullPath: '/applications/$assessmentId/result'
+      preLoaderRoute: typeof ApplicationsAssessmentIdResultRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -120,7 +120,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ModelPerformanceRoute: ModelPerformanceRoute,
   ApplicationsNewRoute: ApplicationsNewRoute,
-  ApplicationsApplicationIdResultRoute: ApplicationsApplicationIdResultRoute,
+  ApplicationsAssessmentIdResultRoute: ApplicationsAssessmentIdResultRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

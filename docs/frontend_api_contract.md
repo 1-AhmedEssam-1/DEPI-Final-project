@@ -73,7 +73,7 @@ Unknown dataset IDs return 404, even if that number exists as a business-only da
 
 ### Prediction result
 
-A successful request returns actual customer_id, application_id, assessment_id, saved=true and assessment_status=assessed, plus risk_score, threshold, review_required, model_version, individual_scores, note and:
+A saved response includes customer_id, application_id, assessment_id, loan_request, saved=true and assessment_status=assessed, plus risk_score, threshold, review_required, model_version, individual_scores, note and:
 
 ```json
 {

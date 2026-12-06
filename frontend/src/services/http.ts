@@ -2,13 +2,14 @@ import { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
-export const applicationsEndpoint = import.meta.env.VITE_APPLICATIONS_ENDPOINT?.replace(/\/$/, "");
-export const demoMode = !applicationsEndpoint;
-export const apiRoot = applicationsEndpoint?.replace(/\/applications$/, "");
+const applicationsEndpoint = import.meta.env.VITE_APPLICATIONS_ENDPOINT?.replace(/\/$/, "");
+const apiRoot = applicationsEndpoint?.replace(/\/applications$/, "");
+export const dashboardApiRoot = import.meta.env.VITE_API_ROOT?.replace(/\/+$/, "") || apiRoot;
 export const currency = import.meta.env.VITE_CURRENCY || "EGP";
 
 const validationError = z.object({ detail: z.union([
-  z.string(), z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() })),
+  z.string(), z.object({ message: z.string() }),
+  z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() })),
 ]) });
 
 export async function request<T>(url: string, schema: z.ZodType<T>, options: RequestInit = {}): Promise<T> {
@@ -21,9 +22,12 @@ export async function request<T>(url: string, schema: z.ZodType<T>, options: Req
       const parsed = validationError.safeParse(body);
       if (parsed.success) {
         const detail = parsed.data.detail;
-        throw new Error(typeof detail === "string" ? detail : detail.map(issue =>
-          [issue.loc.filter(part => part !== "body").join("."), issue.msg].filter(Boolean).join(": ")
-        ).join("; "));
+        if (Array.isArray(detail)) {
+          throw new Error(detail.map(issue =>
+            [issue.loc.filter(part => part !== "body").join("."), issue.msg].filter(Boolean).join(": ")
+          ).join("; "));
+        }
+        throw new Error(typeof detail === "string" ? detail : detail.message);
       }
       throw new Error("Request failed (HTTP " + response.status + ").");
     }

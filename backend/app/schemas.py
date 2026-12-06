@@ -74,8 +74,12 @@ class LoanRequest(FormModel):
     currency: Literal["DATASET_UNITS"] = "DATASET_UNITS"
 
 
+CustomerSource = Literal["dataset", "registered"]
+
+
 class AssessmentCreate(FormModel):
     customer_type: Literal["new", "existing"]
+    customer_source: CustomerSource | None = None
     customer_id: int | None = Field(default=None, gt=0, le=2_147_483_647, strict=True)
     customer_profile: CustomerProfile | None = None
     loan_request: LoanRequest
@@ -85,8 +89,8 @@ class AssessmentCreate(FormModel):
 
     @model_validator(mode="after")
     def customer_is_identified(self):
-        if self.customer_type == "new" and (self.customer_profile is None or self.customer_id is not None):
-            raise ValueError("New customer: provide customer_profile and omit customer_id.")
+        if self.customer_type == "new" and (self.customer_profile is None or self.customer_id is not None or self.customer_source is not None):
+            raise ValueError("New customer: provide customer_profile and omit customer_id and customer_source.")
         if self.customer_type == "existing" and (self.customer_id is None or self.customer_profile is not None):
             raise ValueError("Existing customer: provide customer_id and omit customer_profile.")
         if self.assessment_date > date.today():

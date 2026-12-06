@@ -19,3 +19,10 @@ export function NotFound() {
 export function Pending() {
   return <p role="status" className="dashboard-panel">Loading…</p>;
 }
+
+export function RequestError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return <div role="alert" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 text-sm">
+    <p>{error.message}</p>
+    <button type="button" className="font-medium text-brand underline" onClick={onRetry}>Retry</button>
+  </div>;
+}

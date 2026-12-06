@@ -25,7 +25,8 @@ const pastDate = z.iso.date().refine(value => value <= new Date().toLocaleDateSt
 export const loanSchema = z.object({
   requested_credit_amount: z.number().positive(),
   contract_type: z.enum(categories.contract_type),
-  goods_price: z.number().nonnegative().nullable(),
+  goods_price: z.number().positive().nullable(),
+  quoted_annuity: z.number().positive().nullish(),
 });
 export const applicationSchema = z.object({
   personal_information: z.object({
@@ -56,12 +57,37 @@ export const applicationSchema = z.object({
 });
 
 export type ApplicationRequest = z.infer<typeof applicationSchema>;
-export type Submission = ApplicationRequest | { customer_id: string; loan_request: ApplicationRequest["loan_request"] };
+export type CustomerSource = "registered" | "dataset";
+export type Submission = ApplicationRequest | { customer_id: string; customer_source: CustomerSource; loan_request: ApplicationRequest["loan_request"] };
 export type FieldName = { [K in keyof ApplicationRequest]: keyof ApplicationRequest[K] }[keyof ApplicationRequest];
 
 export const idSchema = z.union([z.string().trim().min(1), z.number().int()]).transform(String);
-export const customerSchema = z.object({ customer_id: idSchema, name: z.string().min(1) });
-export type SavedCustomer = z.infer<typeof customerSchema>;
+export const businessIdSchema = z.number().int().positive().max(2_147_483_647);
+const profileValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const customerSchema = z.object({
+  customer_id: businessIdSchema,
+  profile: z.object({
+    personal_information: z.record(z.string(), profileValueSchema),
+    education_and_employment: z.record(z.string(), profileValueSchema),
+    financial_profile: z.record(z.string(), profileValueSchema),
+  }),
+  source: z.string(),
+  loan_request: z.unknown().optional(),
+});
+export type SavedCustomer = {
+  customer_id: string;
+  customer_source: CustomerSource;
+  name?: string;
+  profile?: z.infer<typeof customerSchema>["profile"];
+  loan?: z.infer<typeof loanSchema>;
+};
+
+const preparedFeaturesSchema = z.record(z.string().min(1), z.union([z.string(), z.number(), z.null()]));
+export const preparedAssessmentSchema = z.object({
+  prepared_features: preparedFeaturesSchema,
+  assessment_date: z.iso.date().optional(),
+});
+export type PreparedAssessment = z.infer<typeof preparedAssessmentSchema>;
 
 const probability = z.number().min(0).max(1);
 export const assessmentSchema = z.object({
@@ -70,7 +96,42 @@ export const assessmentSchema = z.object({
   contributing_factors: z.array(z.string().min(1)).nullish(),
 });
 export const resultSchema = z.object({
-  application_id: idSchema, loan_request: loanSchema, currency: z.string().regex(/^[A-Z]{3}$/),
+  application_id: idSchema,
+  loan_request: loanSchema.extend({ goods_price: z.number().nonnegative().nullable() }),
+  currency: z.string().regex(/^[A-Z]{3}$/),
   assessment: assessmentSchema,
 });
-export type ApplicationResult = z.infer<typeof resultSchema>;
+
+const riskStatusSchema = z.enum(["lower_risk", "needs_attention", "risk"]);
+export const riskLabels = { lower_risk: "Low risk", needs_attention: "Medium risk", risk: "High risk" } as const;
+export const assessmentResponseSchema = z.object({
+  application_id: businessIdSchema.nullable(),
+  assessment_id: businessIdSchema.nullable(),
+  customer_id: businessIdSchema.nullable(),
+  registered_customer_id: businessIdSchema.nullish(),
+  saved: z.boolean(),
+  risk_score: probability,
+  threshold: probability,
+  risk_status: riskStatusSchema,
+  loan_request: z.object({
+    requested_credit_amount: z.number().positive(),
+    contract_type: z.string(),
+    goods_price: z.number().nonnegative().nullish(),
+    quoted_annuity: z.number().positive().nullish(),
+    currency: z.string().optional(),
+  }).optional(),
+  model_version: z.string(),
+  note: z.string(),
+});
+
+export type ApplicationResult = {
+  applicationId: string;
+  assessmentId: string;
+  customerId?: string;
+  loan?: z.infer<typeof assessmentResponseSchema>["loan_request"];
+  riskScore: number;
+  threshold: number | null;
+  riskBand?: string;
+  modelVersion?: string;
+  note?: string;
+};

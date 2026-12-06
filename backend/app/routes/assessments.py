@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from backend.app.schemas import AssessmentCreate
+from backend.app.schemas import AssessmentCreate, CustomerProfile
 from backend.app.services import storage
 from backend.app.services.feature_builder import build_features, MissingFeatureData
 from backend.app.services.predictor import predict
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/assessments", tags=["Assessments"])
 
 @router.post("")
 def create_assessment(body: AssessmentCreate, request: Request):
-    if body.customer_type == "existing":
+    if body.customer_type == "existing" and body.customer_source != "registered":
         try:
             customer=load_training_customer(body.customer_id,request.app.state.models)
         except LookupError as error:
@@ -36,6 +36,14 @@ def create_assessment(body: AssessmentCreate, request: Request):
                     "saved":False,"storage_configured":False,"assessment_status":"scored_not_saved"}
         return {**result,"data_source":"prepared_training_dataset",
                 "note":result["note"]+" Historical training-row demonstration, not independent evaluation or refreshed credit history."}
+    if body.customer_type == "existing":
+        customer = storage.load_customer(body.customer_id)
+        if customer is None:
+            raise HTTPException(404, "Registered customer not found.")
+        try:
+            profile = CustomerProfile.model_validate(customer["profile"]).model_dump(mode="json")
+        except ValueError as error:
+            raise HTTPException(422, "The stored customer profile is invalid: " + str(error)) from error
     else:
         profile = body.customer_profile.model_dump(mode="json")
 
@@ -53,6 +61,10 @@ def create_assessment(body: AssessmentCreate, request: Request):
         "application_date": assessment_date,
     }
     prepared = body.prepared_features
+    if prepared is None and body.customer_type == "existing":
+        snapshot = storage.load_customer_features(body.customer_id)
+        if snapshot and snapshot["context"] == feature_context:
+            prepared = snapshot["features"]
     try:
         features = build_features(feature_context, prepared, request.app.state.models)
     except MissingFeatureData as error:
@@ -67,6 +79,9 @@ def create_assessment(body: AssessmentCreate, request: Request):
 
     prediction = predict(features, request.app.state.models)
     if storage.is_configured():
+        if body.customer_type == "new":
+            return storage.save_assessment(None, profile, loan, assessment_date, prediction,
+                                           prepared_features=prepared)
         return storage.save_assessment(body.customer_id, profile, loan, assessment_date, prediction)
 
     # Complete supplied features can produce a genuine score without storage.

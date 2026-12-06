@@ -41,7 +41,7 @@ def load_customer_features(customer_id):
     with connection() as conn:
         return conn.execute("SELECT features, context FROM customer_feature_snapshots WHERE customer_id=%s", (customer_id,)).fetchone()
 
-def save_assessment(customer_id, profile, loan, assessment_date, result, source_applicant_id=None):
+def save_assessment(customer_id, profile, loan, assessment_date, result, source_applicant_id=None, prepared_features=None):
     is_new = customer_id is None and source_applicant_id is None
     # The context manager commits all three records together, or rolls them back.
     with connection() as conn:
@@ -56,11 +56,15 @@ def save_assessment(customer_id, profile, loan, assessment_date, result, source_
                 conn.execute("INSERT INTO dataset_customer_links(source_applicant_id,customer_id) VALUES(%s,%s)",(source_applicant_id,customer_id))
         if is_new:
             customer_id = conn.execute("INSERT INTO customers (profile,source) VALUES (%s,%s) RETURNING id", (Jsonb(profile), "assessment")).fetchone()["id"]
+            if prepared_features is not None:
+                context = {"customer_profile": profile, "loan_request": loan, "application_date": assessment_date}
+                conn.execute("INSERT INTO customer_feature_snapshots (customer_id,features,context) VALUES (%s,%s,%s)",
+                             (customer_id, Jsonb(prepared_features), Jsonb(context)))
         application_id = conn.execute("INSERT INTO loan_applications (customer_id,profile,loan,assessment_date,source_applicant_id) VALUES (%s,%s,%s,%s,%s) RETURNING id", (customer_id,Jsonb(profile),Jsonb(loan),assessment_date,source_applicant_id)).fetchone()["id"]
         assessment_id = conn.execute("INSERT INTO assessments (application_id,result) VALUES (%s,%s) RETURNING id", (application_id,Jsonb(result))).fetchone()["id"]
     return {**result,"customer_type":"new" if is_new else "existing","customer_id":source_applicant_id if source_applicant_id is not None else customer_id,
             "registered_customer_id":customer_id,"dataset_applicant_id":source_applicant_id,
-            "application_id":application_id,"assessment_id":assessment_id,
+            "application_id":application_id,"assessment_id":assessment_id,"loan_request":loan,
             "assessment_status":"assessed","saved":True,"storage_configured":True}
 
 # Each application contributes only its latest assessment, using saved boundaries.
@@ -111,7 +115,8 @@ def list_assessments(status, limit, offset):
 
 def get_assessment(assessment_id):
     with connection() as conn:
-        row=conn.execute("""SELECT a.id AS assessment_id,a.application_id,l.customer_id,l.source_applicant_id AS dataset_applicant_id,a.result,a.created_at
+        row=conn.execute("""SELECT a.id AS assessment_id,a.application_id,l.customer_id,
+          l.source_applicant_id AS dataset_applicant_id,l.loan AS loan_request,a.result,a.created_at
           FROM assessments a JOIN loan_applications l ON l.id=a.application_id WHERE a.id=%s""",(assessment_id,)).fetchone()
     if row:
         result = row.pop("result")
