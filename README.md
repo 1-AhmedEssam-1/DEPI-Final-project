@@ -1,6 +1,9 @@
 # CreditLens — AI-Powered Credit Risk Assessment
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Machine Learning](https://img.shields.io/badge/Machine%20Learning-059669)
 ![DEPI](https://img.shields.io/badge/DEPI-2026-1D4ED8)
 ![Status](https://img.shields.io/badge/Status-Completed-success)
@@ -11,6 +14,10 @@ CreditLens is an end-to-end machine learning platform designed to predict credit
 
 Developed as a graduation project for the **Digital Egypt Pioneers Initiative (DEPI) — AI & Data Science Track, 2026.**
 
+## Project Overview
+
+![CreditLens Project Roadmap](./assets/creditlens-roadmap.webp)
+
 ## Key Features
 
 - AI-powered credit risk prediction.
@@ -19,6 +26,19 @@ Developed as a graduation project for the **Digital Egypt Pioneers Initiative (D
 - Ensemble learning using three gradient boosting models.
 - Interactive dashboard and applicant assessment.
 - Visual risk scores and assessment results.
+- Assessment history and persistent data storage.
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Frontend | React |
+| Backend | FastAPI |
+| Database | PostgreSQL |
+| Programming Language | Python |
+| Machine Learning | LightGBM, XGBoost, CatBoost, Scikit-learn |
+| Data Science | Jupyter Notebook |
+| API Architecture | REST API |
 
 ## Dataset
 
@@ -27,7 +47,7 @@ The project uses the [Home Credit Default Risk](https://www.kaggle.com/competiti
 | Attribute | Value |
 |---|---:|
 | Total applications | 356,255 |
-| Training applications | 307,511 |
+| Labeled training applications | 307,511 |
 | Testing applications | 48,744 |
 | Validation applications | 61,503 |
 | Positive class ratio | 8.07% |
@@ -89,13 +109,19 @@ The selected model combines predictions from LightGBM V2, XGBoost V2, and CatBoo
 
 ```mermaid
 flowchart LR
-    A[V2 Dataset] --> B[LightGBM]
-    A --> C[XGBoost]
-    A --> D[CatBoost]
+    A[V2 Dataset - 537 Features] --> B[LightGBM V2]
+    A --> C[XGBoost V2]
+    A --> D[CatBoost V2]
     B --> E[Equal-Weight Blending]
     C --> E
     D --> E
     E --> F[Credit Risk Score]
+```
+
+**Blending formula:**
+
+```
+Risk Score = (P_LightGBM + P_XGBoost + P_CatBoost) / 3
 ```
 
 **Decision threshold:** `0.274384`
@@ -126,9 +152,10 @@ Average Precision was selected as the primary evaluation metric due to the highl
 
 ```mermaid
 flowchart LR
-    A[Web Application] <-->|HTTP| B[Backend API]
+    U[Credit Risk Analyst] --> A[React Web Application]
+    A <-->|REST API| B[FastAPI Backend]
     B <--> C[ML Inference Engine]
-    B <--> D[(Database)]
+    B <--> D[(PostgreSQL)]
     C --> E[LightGBM]
     C --> F[XGBoost]
     C --> G[CatBoost]
@@ -136,6 +163,7 @@ flowchart LR
     F --> H
     G --> H
     H --> I[Risk Assessment]
+    I --> B
 ```
 
 ## Web Application
