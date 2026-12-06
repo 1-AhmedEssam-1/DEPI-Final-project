@@ -43,3 +43,7 @@ Four cards: total_applications, risk_applications (red), needs_attention_applica
 Risk >= 0.2743840341477459; attention >= 0.12431740950127176 and below risk; lower risk below attention. The provisional attention threshold was derived from positive training OOF scores for approximately 80% yellow+red recall; `configs/risk_band_review.json` records the development-validation check. This is a UI review policy, not approval/refusal or a calibrated PD.
 
 `schema.sql` adds is_demo without deleting data. Mark integration fixtures explicitly as demos; they remain retrievable but are excluded from Overview, chart and recent-business lists. `scripts/check_risk_counts.py` tests all band boundaries, latest assessments, demo exclusion and filters in an isolated rolled-back transaction. `scripts/configure_risk_bands.py` regenerates the documented policy from saved predictions without model fitting. Do not casually rerun it after deploying a policy; version changes should be reviewed.
+
+## Green approval amount
+
+The fifth Overview card uses approved_loan_amount: sum of requested amounts for non-demo applications whose latest assessment is green (lower_risk). The user's demo rule treats green as approved. This is not money paid out. PostgreSQL sums numeric values, once per application; no green requests means 0. Currency remains DATASET_UNITS.

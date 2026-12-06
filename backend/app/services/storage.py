@@ -70,7 +70,9 @@ def overview():
         return conn.execute("""SELECT count(*) AS total_applications,
             count(*) FILTER (WHERE """ + AT_RISK + """) AS risk_applications,
             count(*) FILTER (WHERE """ + ATTENTION + """) AS needs_attention_applications,
-            count(*) FILTER (WHERE """ + LOW_RISK + """) AS lower_risk_applications
+            count(*) FILTER (WHERE """ + LOW_RISK + """) AS lower_risk_applications,
+            COALESCE(sum((l.loan->>'requested_credit_amount')::numeric)
+                FILTER (WHERE """ + LOW_RISK + """), 0) AS approved_loan_amount
             FROM loan_applications l """ + LATEST_ASSESSMENT + " WHERE NOT l.is_demo").fetchone()
 
 

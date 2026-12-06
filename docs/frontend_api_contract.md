@@ -3,7 +3,7 @@
 Base URL: `http://localhost:8000`. Send JSON with `Content-Type: application/json`.
 Three pages: Overview, Assessment (new/existing customer tabs), Model performance.
 
-## Overview: four cards
+## Overview: five cards
 
 `GET /api/v1/overview` returns:
 
@@ -12,7 +12,8 @@ Three pages: Overview, Assessment (new/existing customer tabs), Model performanc
   "total_applications": 0,
   "risk_applications": 0,
   "needs_attention_applications": 0,
-  "lower_risk_applications": 0
+  "lower_risk_applications": 0,
+  "approved_loan_amount": 0
 }
 ```
 
@@ -24,8 +25,9 @@ These are real saved loan applications in PostgreSQL, not training/validation/te
 | At risk | risk_applications | Red | score >= saved risk threshold |
 | Needs attention | needs_attention_applications | Yellow | attention threshold <= score < risk threshold |
 | Lower risk | lower_risk_applications | Green | score < attention threshold |
+| Total approved loan amount | approved_loan_amount | Green / neutral | Sum of requested amounts for green applications |
 
-Current boundaries: attention `0.12431740950127176`, risk `0.2743840341477459`. Read policy from `/api/v1/model/info` rather than duplicating constants in React. The attention boundary is provisional: selected from training OOF scores to flag about 80% of observed positives in yellow+red; the report in `backend/configs/risk_band_review.json` checks the reused development-validation sample. It is not a validated lending policy or calibrated probability. Green does not mean safe or approved; red does not mean refused.
+Current boundaries: attention `0.12431740950127176`, risk `0.2743840341477459`. Read policy from `/api/v1/model/info` rather than duplicating constants in React. The attention boundary is provisional: selected from training OOF scores to flag about 80% of observed positives in yellow+red; the report in `backend/configs/risk_band_review.json` checks the reused development-validation sample. It is not a validated lending policy or calibrated probability. For this demo, the product rule is **green = approved**. The amount card uses that rule and sums each non-demo application's requested amount once, based on its latest assessment. Yellow, red, unassessed and demo applications contribute nothing. An empty green set returns 0. This is not money actually disbursed, a manual approval record, or a repayment guarantee; red does not mean refused. Amounts remain in DATASET_UNITS, not automatically EGP.
 
 Requests without an assessment are not assigned green. They count only toward the total, if saved. Current creation saves only successful assessments, so incomplete forms are not persisted or counted. The three bands partition assessed applications, not necessarily every possible pending request.
 
