@@ -9,6 +9,7 @@ const rate = z.number().min(0).max(1);
 const modelRunSchema = z.object({
   run_id: z.string().min(1),
   name: z.string().min(1),
+  family: z.string().optional(),
   threshold: rate.nullish(),
   validation_rows: count.nullish(),
   metrics: z.object({
@@ -26,9 +27,29 @@ const performanceSchema = z.object({
   selected_model: modelRunSchema,
   experiments: z.array(modelRunSchema),
 }).transform(({ selected_model, experiments }) => {
-  const runs = new Map(experiments.map(run => [run.run_id, run]));
-  runs.set(selected_model.run_id, selected_model);
-  return { selectedModelId: selected_model.run_id, models: [...runs.values()] };
+  const families = [
+    { pattern: /logistic|^lr\b/i, name: "Logistic Regression" },
+    { pattern: /random.?forest|^rf\b/i, name: "Random Forest" },
+    { pattern: /lightgbm|lgbm/i, name: "LightGBM" },
+    { pattern: /xgboost|^xgb\b/i, name: "XGBoost" },
+    { pattern: /catboost/i, name: "CatBoost" },
+  ];
+  const best = new Map<string, z.infer<typeof modelRunSchema>>();
+
+  // Keep one run per model type; older blends stay in the experiment history.
+  for (const run of experiments) {
+    if (/blend|\+/i.test(`${run.family ?? ""} ${run.name}`)) continue;
+    if (run.metrics.roc_auc == null) continue;
+    const family = families.find(item => item.pattern.test(run.family ?? run.name));
+    if (!family) continue;
+    const previous = best.get(family.name);
+    if (!previous || run.metrics.roc_auc > (previous.metrics.roc_auc ?? -1)) {
+      best.set(family.name, { ...run, name: family.name });
+    }
+  }
+
+  const models = [...best.values()].sort((a, b) => (b.metrics.roc_auc ?? 0) - (a.metrics.roc_auc ?? 0));
+  return { selectedModelId: selected_model.run_id, models: [selected_model, ...models.filter(run => run.run_id !== selected_model.run_id)] };
 });
 export type ModelPerformance = z.infer<typeof performanceSchema>;
 
