@@ -66,7 +66,7 @@ export async function submitAssessment({ application, prepared }: { application:
     const loan = { ...application.loan_request, currency: "DATASET_UNITS" };
     const body = "customer_id" in application ? {
       customer_type: "existing", customer_id: businessId(application.customer_id, "customer"),
-      customer_source: application.customer_source, loan_request: loan, ...prepared,
+      loan_request: loan,
     } : {
       customer_type: "new",
       customer_profile: {

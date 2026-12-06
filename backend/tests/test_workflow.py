@@ -99,6 +99,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(response.json()["customer_id"], 123)
         self.assertFalse(response.json()["saved"])
 
+    def test_uploaded_remainder_is_merged_with_form_fields(self):
+        body=self.body()
+        body["prepared_features"]={"EXT_SOURCE_3":0.5}
+        response=self.client.post("/api/v1/assessments",json=body)
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertAlmostEqual(response.json()["risk_score"],0.3)
+
+    def test_incomplete_upload_still_reports_missing_fields(self):
+        body=self.body()
+        body["prepared_features"]={"AMT_CREDIT":100000}
+        response=self.client.post("/api/v1/assessments",json=body)
+        self.assertEqual(response.status_code,422,response.text)
+        self.assertIn("EXT_SOURCE_3",response.json()["detail"]["missing_features"])
+
     def test_different_loan_features_rejected(self):
         body = self.body()
         body["prepared_features"] = {**FEATURES, "AMT_CREDIT": 1}

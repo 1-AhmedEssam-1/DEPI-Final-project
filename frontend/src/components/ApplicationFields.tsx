@@ -110,7 +110,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
     setBusy(true);
     onSelect(undefined);
     try {
-      const match = await lookupCustomer(query, controller.signal);
+      const match = await lookupCustomer(query, "dataset", controller.signal);
       if (!controller.signal.aborted) onSelect(match);
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Customer lookup failed.");

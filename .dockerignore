@@ -1,0 +1,17 @@
+.git/
+frontend/
+data/
+artifacts/
+tmp/
+notebooks/
+models/
+output/
+reports/
+docs/
+backend/storage/
+
+**/node_modules/
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

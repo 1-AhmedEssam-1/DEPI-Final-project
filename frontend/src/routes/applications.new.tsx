@@ -46,7 +46,7 @@ function NewApplicationPage() {
     }
     try {
       const fields = new FormData(event.currentTarget);
-      const payload = buildApplication(fields, existing ? customer?.customer_id : undefined);
+      const payload = buildApplication(fields, existing ? customer : undefined);
       setReview(payload);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Please check the application fields.");
@@ -61,6 +61,7 @@ function NewApplicationPage() {
     if (!file) return;
     const isCurrent = () => input.isConnected && input.files?.[0] === file;
     try {
+      if (file.size > 1024 * 1024) throw new Error("Choose a JSON file smaller than 1 MB.");
       const parsed = preparedAssessmentSchema.safeParse(JSON.parse(await file.text()));
       if (!parsed.success) throw new Error("Choose a JSON file with a prepared_features object and an optional assessment_date.");
       if (isCurrent()) setPrepared(parsed.data);
@@ -73,6 +74,10 @@ function NewApplicationPage() {
 
   async function submitApplication() {
     if (!review || readingFeatures || sending.current) return;
+    if (!existing && !demoMode && !prepared) {
+      setError("Upload the remaining model features JSON before submitting.");
+      return;
+    }
     sending.current = true;
     setError("");
     try {
@@ -106,7 +111,7 @@ function NewApplicationPage() {
           {(["New customer", "Existing customer"] as const).map(type => (
             <button key={type} type="button" aria-pressed={customerType === type}
               className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 aria-pressed:bg-brand aria-pressed:text-white"
-              onClick={() => { setCustomerType(type); setError(""); }}>
+              onClick={() => { setCustomerType(type); setPrepared(undefined); setReadingFeatures(false); setError(""); }}>
               {type}
             </button>
           ))}
@@ -137,16 +142,16 @@ function NewApplicationPage() {
           busy={mutation.isPending} preparing={readingFeatures} saved={savedAssessmentId !== undefined}
           onEdit={() => { setReview(undefined); setPrepared(undefined); setReadingFeatures(false); setError(""); }}
           onSubmit={submitApplication}>
-          {!demoMode && !savedAssessmentId && <details className="dashboard-panel text-sm">
-            <summary className="cursor-pointer font-medium">Attach verified model features</summary>
-            <p className="mt-2 text-muted">Use a JSON file with <code>prepared_features</code> that match the details above.</p>
+          {!existing && !demoMode && !savedAssessmentId && <section className="dashboard-panel text-sm">
+            <h2 className="text-lg font-semibold">Upload remaining model features</h2>
+            <p className="mt-2 text-muted">Choose a JSON file containing a <code>prepared_features</code> object with the features not supplied by this form. The backend combines both and checks for missing or conflicting values.</p>
             <input type="file" accept=".json,application/json" aria-label="Verified model features JSON"
               className="mt-3 block max-w-full" disabled={mutation.isPending} onChange={event => void attachFeatures(event.currentTarget)} />
             {prepared && <p role="status" className="mt-2 text-muted">
-              {Object.keys(prepared.prepared_features).length} model features attached
+              {Object.keys(prepared.prepared_features).length} uploaded features attached
               {prepared.assessment_date && ` · Assessment date ${prepared.assessment_date}`}
             </p>}
-          </details>}
+          </section>}
         </ApplicationReview>
       )}
       {error && <p ref={alert} tabIndex={-1} role="alert" className="mt-4 text-sm text-red-700">{error}</p>}

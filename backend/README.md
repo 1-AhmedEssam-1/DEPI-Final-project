@@ -51,3 +51,7 @@ The fifth Overview card uses approved_loan_amount: sum of requested amounts for 
 ## Dataset customer search
 
 `services/training_customers.py` searches all 307,511 prepared training applications by SK_ID_CURR. Config: training_feature_table_path. It reads only SK_ID_CURR and model input columns, never TARGET. The profile exposes known ages/durations, not fabricated dates. GET needs no database and never increases Overview counts. POST existing mode uses the source row and loan adjustments, then saves a new app assessment in PostgreSQL. `dataset_customer_links` separates source IDs from generated business IDs. Training-row demonstration is not an independent accuracy evaluation, nor a refreshed credit bureau lookup. Newly registered app customers are not automatically added to the immutable training data.
+
+## New customer JSON upload
+
+The React Review screen accepts a file with a prepared_features object (plus optional assessment_date). It sends form + loan + uploaded features in one JSON request. The server fills form-derived fields, merges the remaining features, and checks the complete expected feature contract. Duplicate form fields must agree, extra/leakage fields are rejected, and genuinely unknown measurements can be null. Uploading is not proof that history is genuine. Existing dataset applicants do not upload a file.

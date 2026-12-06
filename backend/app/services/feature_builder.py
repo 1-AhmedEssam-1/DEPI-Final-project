@@ -73,9 +73,13 @@ def validate_prepared_features(application, values, bundle):
 
 
 def build_features(application, prepared_values, bundle):
-    if prepared_values is not None:
-        return validate_prepared_features(application, prepared_values, bundle)
-    known = form_features(application)
-    missing = sorted(set(bundle["features"]) - set(known))
-    # Unknown bureau/history attributes are not automatically replaced with zero.
-    raise MissingFeatureData(missing)
+    # The form supplies known values; the JSON file may supply only the rest.
+    known = {name:value for name,value in form_features(application).items()
+             if name in bundle["features"]}
+    merged = {**known, **(prepared_values or {})}
+    missing = sorted(set(bundle["features"]) - set(merged))
+    if missing:
+        raise MissingFeatureData(missing)
+    # Also validates supplied duplicates: an uploaded income/loan cannot silently
+    # override the matching form fields. Unknown/extra names are rejected too.
+    return validate_prepared_features(application, merged, bundle)

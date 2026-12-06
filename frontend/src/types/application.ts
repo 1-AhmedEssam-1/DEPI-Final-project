@@ -84,7 +84,7 @@ export type SavedCustomer = {
 
 const preparedFeaturesSchema = z.record(z.string().min(1), z.union([z.string(), z.number(), z.null()]));
 export const preparedAssessmentSchema = z.object({
-  prepared_features: preparedFeaturesSchema,
+  prepared_features: preparedFeaturesSchema.refine(value => Object.keys(value).length > 0, "The feature file cannot be empty."),
   assessment_date: z.iso.date().optional(),
 });
 export type PreparedAssessment = z.infer<typeof preparedAssessmentSchema>;
