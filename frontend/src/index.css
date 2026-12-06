@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: light --default;
+  include: input, select;
+}
+
+@theme {
+  --color-brand: #1d4ed8;
+  --color-brand-hover: #1e40af;
+  --color-brand-soft: #eff6ff;
+  --color-ink: #202020;
+  --color-muted: #475569;
+  --color-canvas: #e6f1fa;
+  --color-positive: #d9eedc;
+  --color-pending: #f4efd9;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-heading: "Bricolage Grotesque Variable", "DM Sans Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  button:enabled,
+  a[href],
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+  }
+}
+
+@layer components {
+  .dashboard-panel {
+    @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6;
+  }
+
+  .page-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #899591 transparent;
+  }
+
+  .application-form {
+    --color-base-100: #fff;
+    --color-base-content: #202020;
+    --radius-field: 0.5rem;
+  }
+
+  .application-form :is(.input, .select) {
+    @apply w-full min-w-0 text-base font-normal;
+  }
+
+  .application-form :is(.input, .select):focus-visible {
+    border-color: var(--color-brand);
+    outline-color: var(--color-brand);
+  }
+
+  .application-primary {
+    @apply rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60;
+  }
+
+  .application-secondary {
+    @apply rounded-xl border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-60;
+  }
+}

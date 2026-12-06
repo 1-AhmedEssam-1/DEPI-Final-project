@@ -1,5 +1,5 @@
 {
-  "blend_run_folder": "artifacts/experiments/blending v2/20261203T213403_810318Z_9a1907",
+  "blend_run_folder": "artifacts/experiments/blending v2/20261206T110510_354120Z_601d53",
   "feature_table_path": "data/interim/recovered_history_v2/application_test_with_history.parquet",
   "expected_feature_count": 537,
   "frontend_origins": ["http://localhost:5173", "http://localhost:3000"]
