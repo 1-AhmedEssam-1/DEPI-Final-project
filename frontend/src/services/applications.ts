@@ -15,8 +15,8 @@ function businessId(value: string, record: "customer" | "assessment") {
 }
 
 const demoCustomers: SavedCustomer[] = [
-  { customer_id: "SC-1001", customer_source: "registered", name: "Mariam Hassan" },
-  { customer_id: "SC-1002", customer_source: "registered", name: "Omar Adel" },
+  { customer_id: "CL-1001", customer_source: "registered", name: "Mariam Hassan" },
+  { customer_id: "CL-1002", customer_source: "registered", name: "Omar Adel" },
 ];
 
 export async function lookupCustomer(id: string, source: CustomerSource, signal: AbortSignal): Promise<SavedCustomer> {
@@ -27,7 +27,8 @@ export async function lookupCustomer(id: string, source: CustomerSource, signal:
     const loan = loanSchema.safeParse(customer.loan_request);
     return { customer_id: String(customer.customer_id), customer_source: source, profile: customer.profile, loan: loan.data };
   }
-  const match = demoCustomers.find(customer => customer.customer_id === id.trim().toUpperCase());
+  const demoId = id.trim().toUpperCase().replace(/^SC-/, "CL-");
+  const match = demoCustomers.find(customer => customer.customer_id === demoId);
   if (!match) throw new Error("No demo customer matches that ID.");
   return match;
 }
@@ -93,7 +94,7 @@ export async function submitAssessment({ application, prepared }: { application:
     application_id: id, loan_request: application.loan_request, currency,
     assessment: { probability_of_payment_difficulty: 0.18, threshold: 0.5, risk_band: "Sample band A" },
   };
-  sessionStorage.setItem("scorecast:demo:" + id, JSON.stringify(result));
+  sessionStorage.setItem("creditlens:demo:" + id, JSON.stringify(result));
   return sampleResult(result);
 }
 
@@ -106,7 +107,8 @@ export async function loadResult(id: string, signal: AbortSignal): Promise<Appli
     if (response.assessment_id !== assessmentId) throw new Error("The API returned a different assessment ID.");
     return liveResult(response);
   }
-  const saved = sessionStorage.getItem("scorecast:demo:" + id);
+  const saved = sessionStorage.getItem("creditlens:demo:" + id)
+    ?? sessionStorage.getItem("scorecast:demo:" + id);
   if (!saved) throw new Error("This demo application was not found in this tab.");
   const result = sampleResult(resultSchema.parse(JSON.parse(saved)));
   if (result.assessmentId !== id) throw new Error("This demo result belongs to a different assessment.");

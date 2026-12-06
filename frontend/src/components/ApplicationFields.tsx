@@ -142,7 +142,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
       </label>}
       <label className="grid gap-2 text-sm font-medium">
         {source === "dataset" ? "Dataset applicant ID" : "Customer ID"}
-        <input className="input" value={query} inputMode={demoMode ? "text" : "numeric"} placeholder={demoMode ? "SC-1001" : undefined} onChange={event => {
+        <input className="input" value={query} inputMode={demoMode ? "text" : "numeric"} placeholder={demoMode ? "CL-1001" : undefined} onChange={event => {
           setQuery(event.target.value);
           clearLookup();
         }} onKeyDown={event => {
@@ -152,7 +152,7 @@ export function CustomerLookup({ customer, onSelect }: CustomerLookupProps) {
           }
         }} />
       </label>
-      {demoMode && <p className="text-sm text-neutral-600">Demo IDs: SC-1001 and SC-1002</p>}
+      {demoMode && <p className="text-sm text-neutral-600">Demo IDs: CL-1001 and CL-1002</p>}
       <button type="button" className="application-secondary" disabled={busy || !query.trim()} onClick={lookup}>{busy ? "Searching…" : "Find customer"}</button>
       {error && <p role="alert">{error}</p>}
       {customer && (

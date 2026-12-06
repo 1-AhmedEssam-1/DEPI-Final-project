@@ -30,11 +30,13 @@ function RootLayout() {
           aria-label="Main navigation"
           className="flex shrink-0 items-center justify-around pb-[env(safe-area-inset-bottom)] md:w-20 md:flex-col md:justify-start md:gap-2 md:pt-3 md:pb-0"
         >
-          <img
-            src={`${import.meta.env.BASE_URL}scorecast.svg`}
-            alt="ScoreCast"
-            className="mb-12 hidden size-11 md:block"
-          />
+          <div className="flex w-20 shrink-0 justify-center md:mb-12 md:w-full">
+            <img
+              src={`${import.meta.env.BASE_URL}creditlens.svg`}
+              alt="CreditLens"
+              className="size-6 md:size-11"
+            />
+          </div>
           {destinations.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}

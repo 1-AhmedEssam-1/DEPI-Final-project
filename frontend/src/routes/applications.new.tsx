@@ -9,7 +9,7 @@ import { queryClient } from "../services/http";
 import { preparedAssessmentSchema, type PreparedAssessment, type Submission, type SavedCustomer } from "../types/application";
 import { buildApplication } from "../utils/applicationForm";
 
-export const Route = createFileRoute("/applications/new")({ head: () => ({ meta: [{ title: "New application · ScoreCast" }] }), component: NewApplicationPage });
+export const Route = createFileRoute("/applications/new")({ head: () => ({ meta: [{ title: "New application · CreditLens" }] }), component: NewApplicationPage });
 
 function NewApplicationPage() {
   const navigate = useNavigate();

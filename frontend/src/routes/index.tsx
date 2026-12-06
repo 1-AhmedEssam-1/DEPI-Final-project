@@ -26,7 +26,7 @@ const metrics = [
 const numberFormat = new Intl.NumberFormat("en-GB");
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Overview · ScoreCast" }] }),
+  head: () => ({ meta: [{ title: "Overview · CreditLens" }] }),
   component: OverviewPage,
 });
 

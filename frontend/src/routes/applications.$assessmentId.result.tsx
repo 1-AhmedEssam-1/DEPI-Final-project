@@ -5,7 +5,7 @@ import { queryClient } from "../services/http";
 import { displayCategory } from "../types/application";
 
 export const Route = createFileRoute("/applications/$assessmentId/result")({
-  head: () => ({ meta: [{ title: "Assessment result · ScoreCast" }] }),
+  head: () => ({ meta: [{ title: "Assessment result · CreditLens" }] }),
   loader: ({ params }) => queryClient.fetchQuery({
     queryKey: resultKey(params.assessmentId),
     queryFn: ({ signal }) => loadResult(params.assessmentId, signal),

@@ -1,4 +1,4 @@
-# ScoreCast frontend
+# CreditLens frontend
 
 Run `npm ci` and `npm run dev` in this directory. Use `npm run build` for a production bundle. Run `node --test tests/application-contract.test.mjs` with Node 24 for the request and result schema checks.
 
@@ -26,7 +26,7 @@ With no API root configured, the app uses fictional customers and illustrative a
 
 The parent path of `VITE_APPLICATIONS_ENDPOINT` provides a fallback for `VITE_API_ROOT`. `VITE_OVERVIEW_API_ROOT` can override the root for Overview.
 
-For a subpath, build with `npm run build -- --base=/scorecast/`. The host must serve the SPA entry point for deep links under that path. Configure a fallback when deploying to a static host. Fonts ship in the Vite bundle.
+For a subpath, build with `npm run build -- --base=/creditlens/`. The host must serve the SPA entry point for deep links under that path. Configure a fallback when deploying to a static host. Fonts ship in the Vite bundle.
 
 ## Live assessments
 

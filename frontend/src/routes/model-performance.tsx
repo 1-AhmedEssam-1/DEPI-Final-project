@@ -8,7 +8,7 @@ import { Pending, RequestError } from "../components/RouteFeedback";
 import { modelPerformanceDemoMode, modelPerformanceQuery } from "../services/modelMetrics";
 
 export const Route = createFileRoute("/model-performance")({
-  head: () => ({ meta: [{ title: "Model performance · ScoreCast" }] }),
+  head: () => ({ meta: [{ title: "Model performance · CreditLens" }] }),
   component: ModelPerformancePage,
 });
 
