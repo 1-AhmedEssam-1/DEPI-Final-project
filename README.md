@@ -163,4 +163,4 @@ CreditLens is an educational machine learning project intended for credit risk d
 
 **CreditLens © 2026**
 
-*Intelligence behind every decision.*
+*Made by Senior Software Engineers: Ahmed Essam & Momen Hussein*
